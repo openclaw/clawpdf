@@ -298,6 +298,16 @@ describe("clawpdf 0.2 API", () => {
     expect(autoImages.images).toHaveLength(1);
   });
 
+  it("renders Letter at 150 DPI within an exact pixel budget", async () => {
+    const width = 1275;
+    const height = 1650;
+    await using engine = await createEngine({ maxRenderPixels: width * height });
+    await using pdf = await engine.open(makeTextPdf("Letter"));
+    const image = pdf.page(1).render({ dpi: 150 });
+    expect([image.width, image.height]).toEqual([width, height]);
+    expect(image.rgba.byteLength).toBe(width * height * 4);
+  });
+
   it("renders pages with dpi, target dimensions, transparency, and PNG output", async () => {
     await using pdf = await openPdf(makeTextPdf("Render me", { width: 72, height: 36 }));
 

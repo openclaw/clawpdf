@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Direct page rendering now respects exact pixel budgets at integral output sizes, including Letter pages at 150 DPI.
+
 - Restore creation and modification timestamps for PDFs with `Z00'00'` or `Z00'00` UTC suffixes, including macOS Preview exports. Thanks @brianmcguire and @trackoor. (#33, #34)
 - Refresh compatible test tooling, align Node typings with the Node.js 22 runtime minimum, and add a validation-only release dry run.
 

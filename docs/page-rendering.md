@@ -37,7 +37,7 @@ field throws `PdfError`.
 - `forms`: render AcroForm widgets, default `false`.
 - `rotate`: additive rotation, one of `0`, `90`, `180`, `270`.
 
-Rendered dimensions are rounded up with `Math.ceil`. Rendered pages are capped
+Fractional dimensions round up. Floating-point error at an integral pixel size does not add a row or column. Rendered pages are capped
 before allocation. Budget failures throw `PdfBudgetError`.
 
 ## Page Properties
