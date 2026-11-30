@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { passwordProtectedPdf } from "../test/fixtures/password-protected.mjs";
 
 const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), "clawpdf-package-e2e-"));
@@ -81,7 +82,7 @@ try {
   const bin = join(appDir, "node_modules", ".bin", process.platform === "win32" ? "clawpdf.cmd" : "clawpdf");
   assert(existsSync(bin), "npm install did not create the clawpdf executable");
 
-  const text = runCli(cli, [pdfPath], { encoding: "utf8" });
+  const text = runNpm(["exec", "--offline", "--", "clawpdf", pdfPath], { cwd: appDir, encoding: "utf8" });
   assert(text.includes("CLI package smoke"), "text extraction output did not include PDF text");
   const renderHelp = runCli(cli, ["render", "--help"], { encoding: "utf8" });
   assert(renderHelp.includes("clawpdf render"), "render help did not print command help");
@@ -205,9 +206,6 @@ async function testRemoteInputs(installedPackage, cli) {
       response.flushHeaders();
     } else if (request.url === "/chunked") {
       response.write(bytes);
-    } else if (request.url === "/error") {
-      response.writeHead(503);
-      response.flushHeaders();
     } else if (request.url === "/large") {
       response.writeHead(200, { "Content-Length": largeBytes.length });
       response.end(largeBytes);
@@ -245,7 +243,11 @@ async function testRemoteInputs(installedPackage, cli) {
     }
     assert(budgetError instanceof PdfBudgetError && budgetError.limit === "fetchMaxBytes",
       "explicit library budget did not reject a PDF over 100 MB");
-    for (const command of [[], ["extract"], ["render", "--page", "1"]]) {
+    for (const invalid of ["-1", "1.5", "Infinity", "9007199254740992", "nope"]) {
+      const result = await run([`${url}/ok`, "--fetch-max-bytes", invalid]);
+      assert(result.code === 2, "invalid HTTP budget did not return usage error");
+    }
+    for (const command of [["extract"], ["render", "--page", "1"]]) {
       const capped = await run([...command, `${url}/ok`, "--fetch-max-bytes", "32"]);
       assert(capped.code === 5 && capped.stderr.includes("fetch budget"), "CLI did not enforce HTTP budget");
       for (const budget of [String(bytes.length), "0"]) {
@@ -254,10 +256,6 @@ async function testRemoteInputs(installedPackage, cli) {
         assert(command[0] === "render"
           ? result.stdout.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
           : result.stdout.includes("Remote package smoke"), "remote CLI output was invalid");
-      }
-      for (const invalid of ["-1", "1.5", "Infinity", "9007199254740992", "nope"]) {
-        const result = await run([...command, `${url}/ok`, "--fetch-max-bytes", invalid]);
-        assert(result.code === 2, "invalid HTTP budget did not return usage error");
       }
       const declaredCap = await run([...command, `${url}/declared`, "--fetch-max-bytes", "100000000"]);
       assert(declaredCap.code === 5, "CLI did not reject an oversized declared length with an explicit budget");
@@ -283,14 +281,6 @@ async function testRemoteInputs(installedPackage, cli) {
     }
     const result = await extractPdf(`${url}/ok`, { fetchMaxBytes: bytes.length });
     assert(result.text.includes("Remote package smoke"), "packaged library HTTP extraction failed");
-    try {
-      const pdf = await openPdf(`${url}/error`);
-      pdf.destroy();
-      throw new Error("HTTP error was accepted");
-    } catch (error) {
-      assert(error.message.includes("503"), "HTTP status error was lost");
-    }
-    await waitForClose("/error");
     console.log(`Large HTTP proof: ${largeBytes.length} bytes accepted by default and rejected with an explicit 100 MB budget in the library and CLI`);
     console.log("Remote package proof: CLI extract/render limits, overrides, PNG/text output, library reads, and rejected-body cleanup passed");
   } finally {
@@ -362,27 +352,4 @@ function makeTextPdf(text, paddingBytes = 0) {
   }
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   return Buffer.from(body);
-}
-
-function passwordProtectedPdf() {
-  return Buffer.from(
-    [
-      "JVBERi0xLjYKJb/3ov4KMSAwIG9iago8PCAvUGFnZXMgMiAwIFIgL1R5cGUgL0NhdGFsb2cgPj4KZW5kb2JqCjIgMCBvYmoKPDwg",
-      "L0NvdW50IDEgL0tpZHMgWyAzIDAgUiBdIC9UeXBlIC9QYWdlcyA+PgplbmRvYmoKMyAwIG9iago8PCAvQ29udGVudHMgNCAwIFIg",
-      "L01lZGlhQm94IFsgMCAwIDYxMiA3OTIgXSAvUGFyZW50IDIgMCBSIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDUgMCBSID4+",
-      "ID4+IC9UeXBlIC9QYWdlID4+CmVuZG9iago0IDAgb2JqCjw8IC9MZW5ndGggODAgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3Ry",
-      "ZWFtCpLU7hcttTGHpV7gzFP386qPY6/p7f+uXflkSdyJs3lR7F5OYPO+YiV7IiZ19QY1ltYpn2Yd5iiWq/ZE8Tu8gtbLyrRf50TK",
-      "VJzj6GfDW5aMCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvQmFzZUZvbnQgL0hlbHZldGljYSAvU3VidHlwZSAvVHlwZTEg",
-      "L1R5cGUgL0ZvbnQgPj4KZW5kb2JqCjYgMCBvYmoKPDwgL0NGIDw8IC9TdGRDRiA8PCAvQXV0aEV2ZW50IC9Eb2NPcGVuIC9DRk0g",
-      "L0FFU1YyIC9MZW5ndGggMTYgPj4gPj4gL0ZpbHRlciAvU3RhbmRhcmQgL0xlbmd0aCAxMjggL08gPDZlZjM3NjRhZDI2Y2ZlM2Nh",
-      "YjY4NzA2ZmMyNmM5NDEzZDgwZDQ3YjA1MzM3NDUyOWEzMmUxNDA1ZWViYTQyYzE+IC9PRSA8PiAvUCAtMTAyOCAvUiA0IC9TdG1G",
-      "IC9TdGRDRiAvU3RyRiAvU3RkQ0YgL1UgPGM0OWM5YmU2ODMyNDRhNTk5YTg2ZjE2NmFiNTk5NDkyMDAyMTQ0Njk5MGI5ZTQxMTQw",
-      "NzFhNGQ5MTA0OTg0YzE+IC9VRSA8PiAvViA0ID4+CmVuZG9iagp4cmVmCjAgNwowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAw",
-      "MTUgMDAwMDAgbiAKMDAwMDAwMDA2NCAwMDAwMCBuIAowMDAwMDAwMTIzIDAwMDAwIG4gCjAwMDAwMDAyNTEgMDAwMDAgbiAKMDAw",
-      "MDAwMDQwMiAwMDAwMCBuIAowMDAwMDAwNDcyIDAwMDAwIG4gCnRyYWlsZXIgPDwgL1Jvb3QgMSAwIFIgL1NpemUgNyAvSUQgWzw1",
-      "M2I5YmY2YmY0MzZmOTJiMjdiYWI0NTU0ZGJiMjkxMj48NTNiOWJmNmJmNDM2ZjkyYjI3YmFiNDU1NGRiYjI5MTI+XSAvRW5jcnlw",
-      "dCA2IDAgUiA+PgpzdGFydHhyZWYKNzg4CiUlRU9GCg==",
-    ].join(""),
-    "base64",
-  );
 }

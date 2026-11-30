@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   PDFIUM_RELEASE,
@@ -22,6 +23,7 @@ import {
 } from "../src/index.js";
 import { toDataUrls, toMessageContent } from "../src/adapters/index.js";
 import { type EngineImpl } from "../src/engine.js";
+import { passwordProtectedPdf } from "./fixtures/password-protected.mjs";
 
 describe("clawpdf 0.2 API", () => {
   it("opens a PDF and exposes one-based page APIs", async () => {
@@ -49,14 +51,14 @@ describe("clawpdf 0.2 API", () => {
   it("loads convenience inputs from Node paths, URLs, and Blobs", async () => {
     const dir = await mkdtemp(join(tmpdir(), "clawpdf-"));
     try {
-      const file = join(dir, "report.pdf");
+      const file = join(dir, "report #1.pdf");
       const bytes = makeTextPdf("Path input");
       await writeFile(file, bytes);
 
       await using pathPdf = await openPdf(file);
       expect(pathPdf.text()).toContain("Path input");
 
-      await using fileUrlPdf = await openPdf(new URL(`file://${file}`));
+      await using fileUrlPdf = await openPdf(pathToFileURL(file));
       expect(fileUrlPdf.text()).toContain("Path input");
 
       await using blobPdf = await openPdf(new Blob([bytes]));
@@ -88,9 +90,9 @@ describe("clawpdf 0.2 API", () => {
     ["D:20240229", "2024-02-29T00:00:00.000Z"],
     ["D:00990101", "0099-01-01T00:00:00.000Z"],
   ])("reads metadata date %s as %s", async (value, expected) => {
-    await using pdf = await openPdf(makeTextPdf("Metadata", { date: value }));
+    await using pdf = await openPdf(makeTextPdf("Metadata", { date: value, modificationDate: "D:20270101" }));
     expect(pdf.metadata.creationDate?.toISOString()).toBe(expected);
-    expect(pdf.metadata.modificationDate?.toISOString()).toBe(expected);
+    expect(pdf.metadata.modificationDate?.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 
   it.each([
@@ -572,7 +574,7 @@ async function withPdfServer(bytes: Uint8Array, run: (baseUrl: string) => Promis
   }
 }
 
-function makeTextPdf(text: string | string[], options: { width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; date?: string } = {}): Uint8Array {
+function makeTextPdf(text: string | string[], options: { width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; date?: string; modificationDate?: string } = {}): Uint8Array {
   const pages = Array.isArray(text) ? text : [text];
   const width = options.width ?? 612;
   const height = options.height ?? 792;
@@ -596,8 +598,8 @@ function makeTextPdf(text: string | string[], options: { width?: number; height?
   }
   objects.splice(1, 0, `<< /Type /Pages /Kids [${pageObjects.map((object) => `${object} 0 R`).join(" ")}] /Count ${pages.length} >>`);
   if (options.date !== undefined) {
-    const date = options.date.replace(/[()\\]/g, (char) => `\\${char}`);
-    objects.push(`<< /CreationDate (${date}) /ModDate (${date}) >>`);
+    const escapeDate = (value: string) => value.replace(/[()\\]/g, (char) => `\\${char}`);
+    objects.push(`<< /CreationDate (${escapeDate(options.date)}) /ModDate (${escapeDate(options.modificationDate ?? options.date)}) >>`);
   }
   let body = "%PDF-1.4\n";
   const offsets = [0];
@@ -619,27 +621,4 @@ function makeTextPdf(text: string | string[], options: { width?: number; height?
 
 function stream(content: string): string {
   return `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`;
-}
-
-function passwordProtectedPdf(): Uint8Array {
-  return Buffer.from(
-    [
-      "JVBERi0xLjYKJb/3ov4KMSAwIG9iago8PCAvUGFnZXMgMiAwIFIgL1R5cGUgL0NhdGFsb2cgPj4KZW5kb2JqCjIgMCBvYmoKPDwg",
-      "L0NvdW50IDEgL0tpZHMgWyAzIDAgUiBdIC9UeXBlIC9QYWdlcyA+PgplbmRvYmoKMyAwIG9iago8PCAvQ29udGVudHMgNCAwIFIg",
-      "L01lZGlhQm94IFsgMCAwIDYxMiA3OTIgXSAvUGFyZW50IDIgMCBSIC9SZXNvdXJjZXMgPDwgL0ZvbnQgPDwgL0YxIDUgMCBSID4+",
-      "ID4+IC9UeXBlIC9QYWdlID4+CmVuZG9iago0IDAgb2JqCjw8IC9MZW5ndGggODAgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3Ry",
-      "ZWFtCpLU7hcttTGHpV7gzFP386qPY6/p7f+uXflkSdyJs3lR7F5OYPO+YiV7IiZ19QY1ltYpn2Yd5iiWq/ZE8Tu8gtbLyrRf50TK",
-      "VJzj6GfDW5aMCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvQmFzZUZvbnQgL0hlbHZldGljYSAvU3VidHlwZSAvVHlwZTEg",
-      "L1R5cGUgL0ZvbnQgPj4KZW5kb2JqCjYgMCBvYmoKPDwgL0NGIDw8IC9TdGRDRiA8PCAvQXV0aEV2ZW50IC9Eb2NPcGVuIC9DRk0g",
-      "L0FFU1YyIC9MZW5ndGggMTYgPj4gPj4gL0ZpbHRlciAvU3RhbmRhcmQgL0xlbmd0aCAxMjggL08gPDZlZjM3NjRhZDI2Y2ZlM2Nh",
-      "YjY4NzA2ZmMyNmM5NDEzZDgwZDQ3YjA1MzM3NDUyOWEzMmUxNDA1ZWViYTQyYzE+IC9PRSA8PiAvUCAtMTAyOCAvUiA0IC9TdG1G",
-      "IC9TdGRDRiAvU3RyRiAvU3RkQ0YgL1UgPGM0OWM5YmU2ODMyNDRhNTk5YTg2ZjE2NmFiNTk5NDkyMDAyMTQ0Njk5MGI5ZTQxMTQw",
-      "NzFhNGQ5MTA0OTg0YzE+IC9VRSA8PiAvViA0ID4+CmVuZG9iagp4cmVmCjAgNwowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAw",
-      "MTUgMDAwMDAgbiAKMDAwMDAwMDA2NCAwMDAwMCBuIAowMDAwMDAwMTIzIDAwMDAwIG4gCjAwMDAwMDAyNTEgMDAwMDAgbiAKMDAw",
-      "MDAwMDQwMiAwMDAwMCBuIAowMDAwMDAwNDcyIDAwMDAwIG4gCnRyYWlsZXIgPDwgL1Jvb3QgMSAwIFIgL1NpemUgNyAvSUQgWzw1",
-      "M2I5YmY2YmY0MzZmOTJiMjdiYWI0NTU0ZGJiMjkxMj48NTNiOWJmNmJmNDM2ZjkyYjI3YmFiNDU1NGRiYjI5MTI+XSAvRW5jcnlw",
-      "dCA2IDAgUiA+PgpzdGFydHhyZWYKNzg4CiUlRU9GCg==",
-    ].join(""),
-    "base64",
-  );
 }
