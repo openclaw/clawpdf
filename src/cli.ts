@@ -11,10 +11,8 @@ import {
   type OpenPdfOptions,
   type RenderOptions,
   PdfBudgetError,
-  PdfError,
   PdfFormatError,
   PdfPasswordError,
-  PdfSecurityError,
   createEngine,
   extractPdf,
   releaseExtractEngine,
@@ -338,9 +336,6 @@ function parsePages(value: string, limit: number): number[] {
       continue;
     }
     pages.push(parsePositiveInteger("pages", trimmed));
-    if (pages.length > maxExplicitPageList) {
-      throw new CliError(`--pages expands past ${maxExplicitPageList} entries; use --max-pages to cap it`, 2);
-    }
   }
   if (!pages.length) {
     throw new CliError("--pages requires at least one page", 2);
@@ -525,8 +520,6 @@ function errorExitCode(error: unknown): number {
   if (error instanceof PdfPasswordError) return 4;
   if (error instanceof PdfBudgetError) return 5;
   if (error instanceof PdfFormatError) return 3;
-  if (error instanceof PdfSecurityError) return 1;
-  if (error instanceof PdfError) return 1;
   return 1;
 }
 
