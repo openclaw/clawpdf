@@ -115,7 +115,6 @@ function layout({ page, html, toc, prev, next, sectionName }) {
   const tocHtml = home
     ? ""
     : `<aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div>${toc}</aside>`;
-  const bodyClass = home ? ' class="home"' : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -132,7 +131,7 @@ function layout({ page, html, toc, prev, next, sectionName }) {
   <script>${preThemeScript()}</script>
   <style>${css()}</style>
 </head>
-<body${bodyClass}>
+<body>
   <a class="skip-link" href="#content">Skip to content</a>
   <button class="nav-toggle" id="menu-button" type="button" aria-label="Toggle navigation" aria-expanded="false">
     <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
@@ -186,7 +185,7 @@ function homeHero() {
         <p class="lede">${escapeHtml(productDescription)}</p>
         <div class="home-cta">
           <a class="btn btn-primary" href="loading.html">Get started</a>
-          <a class="btn btn-ghost" href="${repoBase}" rel="noopener">GitHub</a>
+          <a class="btn" href="${repoBase}" rel="noopener">GitHub</a>
           <div class="home-install" aria-label="Install with npm">
             <span class="prompt" aria-hidden="true">$</span>
             <code>${escapeHtml(installCommand)}</code>
@@ -597,14 +596,11 @@ function css() {
   --ink: #12151b;
   --text: #2a303a;
   --muted: #667181;
-  --subtle: #98a2b3;
   --bg: #fbfcfd;
   --paper: #ffffff;
-  --panel-soft: #f1f5f8;
   --line: #e2e8ef;
   --line-soft: #edf2f6;
   --accent: #d94135;
-  --accent-soft: rgba(217, 65, 53, 0.1);
   --accent-strong: #b82f25;
   --teal: #087f8c;
   --teal-soft: rgba(8, 127, 140, 0.11);
@@ -629,14 +625,11 @@ function css() {
   --ink: #f4f7fb;
   --text: #cbd4df;
   --muted: #94a0b1;
-  --subtle: #667085;
   --bg: #0c1017;
   --paper: #151b25;
-  --panel-soft: #1d2531;
   --line: #273241;
   --line-soft: #202936;
   --accent: #ff6b5f;
-  --accent-soft: rgba(255, 107, 95, 0.16);
   --accent-strong: #ff867d;
   --teal: #36bfca;
   --teal-soft: rgba(54, 191, 202, 0.14);
@@ -920,8 +913,7 @@ main {
   overflow-wrap: anywhere;
 }
 .doc-home { max-width: 76ch; }
-.doc > h1:first-child,
-.home .doc > h1:first-child { display: none; }
+.doc > h1:first-child { display: none; }
 .doc h1 {
   margin: 0 0 0.4em;
   color: var(--ink);
