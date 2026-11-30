@@ -314,9 +314,9 @@ function parseInlineMode(value: string): InlineImageMode {
 }
 
 function parsePages(value: string, limit: number): number[] {
-  const pages: number[] = [];
+  const pages = new Set<number>();
   for (const part of value.split(",")) {
-    if (pages.length >= limit) {
+    if (pages.size >= limit) {
       break;
     }
     const trimmed = part.trim();
@@ -330,23 +330,23 @@ function parsePages(value: string, limit: number): number[] {
       if (end < start) {
         throw new CliError(`Invalid page range: ${trimmed}`, 2);
       }
-      for (let page = start; page <= end && pages.length < limit; page += 1) {
-        pages.push(page);
+      for (let page = start; page <= end && pages.size < limit; page += 1) {
+        pages.add(page);
       }
       continue;
     }
-    pages.push(parsePositiveInteger("pages", trimmed));
+    pages.add(parsePositiveInteger("pages", trimmed));
   }
-  if (!pages.length) {
+  if (!pages.size) {
     throw new CliError("--pages requires at least one page", 2);
   }
-  return [...new Set(pages)];
+  return [...pages];
 }
 
 function parsePositiveInteger(name: string, value: string): number {
   const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new CliError(`${name} must be a positive integer`, 2);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw new CliError(`${name} must be a positive safe integer`, 2);
   }
   return parsed;
 }
