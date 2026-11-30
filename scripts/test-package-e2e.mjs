@@ -120,6 +120,14 @@ try {
   const png = runCli(cli, ["render", pdfPath, "--page", "1"]);
   assert(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "render output is not a PNG");
 
+  for (const args of [["render", pdfPath, "--page", "1"], [pdfPath, "--mode", "images"]]) {
+    const inlineArgs = [cli, ...args, "--inline", "auto"];
+    const normal = await promisify(execFile)(process.execPath, inlineArgs);
+    assert(normal.stderr.includes("Inline images unavailable"), "missing inline fallback diagnostic");
+    const quiet = await promisify(execFile)(process.execPath, [...inlineArgs, "--quiet"]);
+    assert(quiet.stderr === "", "--quiet printed an inline fallback diagnostic");
+  }
+
   const passwordPdfPath = join(temp, "secret.pdf");
   writeFileSync(passwordPdfPath, passwordProtectedPdf());
   const secret = runCli(cli, [passwordPdfPath, "--password", "secret"], { encoding: "utf8" });

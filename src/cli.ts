@@ -404,7 +404,7 @@ async function runExtract(input: string | Uint8Array, parsed: ParsedArgs, passwo
   }
   if (parsed.inline && parsed.inline !== "none" && result.images.length > 0) {
     const hint = parsed.outputDir ? `Images saved to ${parsed.outputDir}. ` : "";
-    writeInlinePages(parsed.inline, result.images, hint);
+    writeInlinePages(parsed.inline, result.images, hint, parsed.quiet);
   }
   if (parsed.json) {
     process.stdout.write(`${JSON.stringify(jsonResult(result), null, 2)}\n`);
@@ -452,6 +452,7 @@ function writeInlinePages(
   mode: InlineImageMode,
   pages: readonly { page: number; bytes: Uint8Array }[],
   savedHint: string,
+  quiet: boolean,
 ): void {
   const { rendered } = renderInlineImages({
     mode,
@@ -463,7 +464,7 @@ function writeInlinePages(
       label: `Page ${page}`,
     })),
   });
-  if (rendered === 0) {
+  if (rendered === 0 && !quiet) {
     process.stderr.write(`${savedHint}Inline images unavailable for this terminal.\n`);
   }
 }
@@ -495,7 +496,7 @@ async function runRender(input: string | Uint8Array, parsed: ParsedArgs, passwor
       }
       if (parsed.inline && parsed.inline !== "none") {
         const hint = parsed.output ? `Image saved to ${parsed.output}. ` : "";
-        writeInlinePages(parsed.inline, [{ page: parsed.page ?? 1, bytes: png }], hint);
+        writeInlinePages(parsed.inline, [{ page: parsed.page ?? 1, bytes: png }], hint, parsed.quiet);
         return;
       }
       if (!parsed.output) {
