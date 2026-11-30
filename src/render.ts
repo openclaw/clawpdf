@@ -14,14 +14,12 @@ export type RenderOptions = (
 export type ResolvedRenderSize = {
   width: number;
   height: number;
-  scale: number;
   rotate: 0 | 1 | 2 | 3;
 };
 
 export function resolveRenderSize(
   pageWidth: number,
   pageHeight: number,
-  embeddedRotation: 0 | 90 | 180 | 270,
   options: RenderOptions = {},
   maxRenderPixels: number,
 ): ResolvedRenderSize {
@@ -30,26 +28,23 @@ export function resolveRenderSize(
     throw new PdfError("size_conflict", `render() expects at most one of dpi, scale, width, height; got ${sizeKeys.join(", ")}`);
   }
 
-  const additiveRotation = options.rotate ?? 0;
-  const totalRotation = ((embeddedRotation + additiveRotation) % 360) as 0 | 90 | 180 | 270;
-  const rotate = (totalRotation / 90) as 0 | 1 | 2 | 3;
+  const rotate = (((options.rotate ?? 0) % 360) / 90) as 0 | 1 | 2 | 3;
   const rotated = rotate % 2 === 1;
   const baseWidth = rotated ? pageHeight : pageWidth;
   const baseHeight = rotated ? pageWidth : pageHeight;
-  let scale: number;
   let width: number;
   let height: number;
 
   if (options.width !== undefined) {
     width = positiveInteger("width", options.width);
-    scale = width / positiveFiniteNumber("page width", baseWidth);
+    const scale = width / positiveFiniteNumber("page width", baseWidth);
     height = Math.max(1, Math.ceil(baseHeight * scale));
   } else if (options.height !== undefined) {
     height = positiveInteger("height", options.height);
-    scale = height / positiveFiniteNumber("page height", baseHeight);
+    const scale = height / positiveFiniteNumber("page height", baseHeight);
     width = Math.max(1, Math.ceil(baseWidth * scale));
   } else {
-    scale = options.scale !== undefined
+    const scale = options.scale !== undefined
       ? positiveFiniteNumber("scale", options.scale)
       : positiveFiniteNumber("dpi", options.dpi ?? 96) / 72;
     width = Math.max(1, Math.ceil(baseWidth * scale));
@@ -61,7 +56,7 @@ export function resolveRenderSize(
     throw new PdfBudgetError("renderPixels", pixels, `Rendered page has ${pixels} pixels; limit is ${maxRenderPixels}`);
   }
 
-  return { width, height, scale, rotate };
+  return { width, height, rotate };
 }
 
 export function planImageRender(
