@@ -54,8 +54,8 @@ async function readUrl(url: URL, options: PdfInputOptions): Promise<Uint8Array> 
   if (!["http:", "https:", "data:"].includes(url.protocol)) {
     throw new PdfFormatError(`Unsupported PDF URL protocol: ${url.protocol}`);
   }
-  const timeoutMs = resolveFetchTimeout(options.fetchTimeoutMs);
-  const maxBytes = resolveFetchMaxBytes(options.fetchMaxBytes);
+  const timeoutMs = fetchLimit("fetchTimeoutMs", options.fetchTimeoutMs, defaultFetchTimeoutMs, maxTimerMs);
+  const maxBytes = fetchLimit("fetchMaxBytes", options.fetchMaxBytes, defaultFetchMaxBytes, Number.MAX_SAFE_INTEGER);
   const controller = new AbortController();
   let timedOut = false;
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -105,22 +105,12 @@ async function readUrl(url: URL, options: PdfInputOptions): Promise<Uint8Array> 
   }
 }
 
-function resolveFetchTimeout(value: number | undefined): number {
+function fetchLimit(name: string, value: number | undefined, fallback: number, maximum: number): number {
   if (value === undefined) {
-    return defaultFetchTimeoutMs;
+    return fallback;
   }
-  if (!Number.isSafeInteger(value) || value < 0 || value > maxTimerMs) {
-    throw new PdfFormatError(`fetchTimeoutMs must be an integer between 0 and ${maxTimerMs}`);
-  }
-  return value;
-}
-
-function resolveFetchMaxBytes(value: number | undefined): number {
-  if (value === undefined) {
-    return defaultFetchMaxBytes;
-  }
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new PdfFormatError(`fetchMaxBytes must be an integer between 0 and ${Number.MAX_SAFE_INTEGER}`);
+  if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
+    throw new PdfFormatError(`${name} must be an integer between 0 and ${maximum}`);
   }
   return value;
 }
