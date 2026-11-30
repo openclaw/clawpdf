@@ -90,7 +90,9 @@ export class DocumentImpl implements PdfDocument {
   }
 
   text(options: TextOptions = {}): string {
-    return this.extractText(options).text;
+    this.assertLive();
+    const maxChars = nonNegativeInteger("maxChars", options.maxChars ?? defaultMaxTextChars);
+    return this.extractText(this.effectivePageNumbers(options), maxChars).text;
   }
 
   async extract(options: ExtractOptions = {}): Promise<ExtractResult> {
@@ -124,10 +126,8 @@ export class DocumentImpl implements PdfDocument {
     this.destroy();
   }
 
-  extractText(options: TextOptions = {}): TextExtraction {
+  extractText(pageNumbers: readonly number[], maxChars: number): TextExtraction {
     this.assertLive();
-    const maxChars = nonNegativeInteger("maxChars", options.maxChars ?? defaultMaxTextChars);
-    const pageNumbers = this.effectivePageNumbers(options);
     const parts: string[] = [];
     const pagesProcessed: number[] = [];
     let length = 0;

@@ -1,4 +1,4 @@
-import { type DocumentImpl, type TextOptions } from "./document.js";
+import { type DocumentImpl } from "./document.js";
 import { type PdfEngine } from "./engine.js";
 import { type PdfInputOptions } from "./input.js";
 import { PdfFormatError } from "./errors.js";
@@ -58,11 +58,8 @@ export async function extractDocument(document: DocumentImpl, options: ExtractOp
   let textTruncated = false;
 
   if (mode !== "images") {
-    const textOptions: TextOptions = {
-      pages,
-      maxChars: positiveInteger("maxTextChars", options.maxTextChars ?? defaultMaxTextChars),
-    };
-    const extracted = document.extractText(textOptions);
+    const maxChars = positiveInteger("maxTextChars", options.maxTextChars ?? defaultMaxTextChars);
+    const extracted = document.extractText(pages, maxChars);
     text = extracted.text;
     textPages = extracted.pagesProcessed;
     textTruncated = extracted.truncated;
