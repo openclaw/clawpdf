@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { passwordProtectedPdf } from "../test/fixtures/password-protected.mjs";
+import { makeTextPdf } from "../test/fixtures/text-pdf.mjs";
 
 const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), "clawpdf-package-e2e-"));
@@ -196,7 +197,7 @@ async function testRemoteInputs(installedPackage, cli) {
     pathToFileURL(join(installedPackage, "dist", "index.js")).href
   );
   const bytes = makeTextPdf("Remote package smoke");
-  const largeBytes = makeTextPdf("Large remote package smoke", 100_000_000);
+  const largeBytes = makeTextPdf("Large remote package smoke", { paddingBytes: 100_000_000 });
   assert(largeBytes.length > 100_000_000, "large HTTP fixture must exceed 100 MB");
   const closed = new Set();
   const server = createServer((request, response) => {
@@ -322,34 +323,4 @@ function assertFails(run, exitCode, message) {
     throw error;
   }
   throw new Error(message);
-}
-
-function makeTextPdf(text, paddingBytes = 0) {
-  const escaped = text.replace(/[()\\]/g, (char) => `\\${char}`);
-  const content = `BT /F1 24 Tf 72 720 Td (${escaped}) Tj ET`;
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>`,
-    `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`,
-  ];
-  if (paddingBytes > 0) {
-    // An unused stream enlarges the download without expensive page rendering.
-    objects.push(`<< /Length ${paddingBytes} >>\nstream\n${" ".repeat(paddingBytes)}\nendstream`);
-  }
-  let body = "%PDF-1.4\n";
-  const offsets = [0];
-  for (let index = 0; index < objects.length; index += 1) {
-    offsets.push(Buffer.byteLength(body, "utf8"));
-    body += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
-  }
-  const xrefOffset = Buffer.byteLength(body, "utf8");
-  body += `xref\n0 ${objects.length + 1}\n`;
-  body += "0000000000 65535 f \n";
-  for (const offset of offsets.slice(1)) {
-    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  }
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-  return Buffer.from(body);
 }
