@@ -1,3 +1,4 @@
+import { concatBytes } from "./bytes.js";
 import { PdfFormatError } from "./errors.js";
 
 const pngSignature = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -25,7 +26,7 @@ function validatePngInput(width: number, height: number, rgba: Uint8Array): void
 }
 
 function encodePng(width: number, height: number, idat: Uint8Array): Uint8Array {
-  return concat([
+  return concatBytes([
     pngSignature,
     chunk("IHDR", ihdr(width, height)),
     chunk("IDAT", idat),
@@ -70,7 +71,7 @@ function zlibStore(input: Uint8Array): Uint8Array {
   const trailer = new Uint8Array(4);
   new DataView(trailer.buffer).setUint32(0, adler32(input));
   blocks.push(trailer);
-  return concat(blocks);
+  return concatBytes(blocks);
 }
 
 async function deflate(input: Uint8Array): Promise<Uint8Array> {
@@ -135,14 +136,4 @@ function makeCrcTable(): Uint32Array {
     table[i] = c >>> 0;
   }
   return table;
-}
-
-function concat(parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.byteLength;
-  }
-  return out;
 }
