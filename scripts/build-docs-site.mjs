@@ -33,7 +33,7 @@ const orderedPages = navSections.flatMap(([, rels]) => rels.map((rel) => pageMap
 const sectionByRel = new Map(navSections.flatMap(([section, rels]) => rels.map((rel) => [rel, section])));
 
 for (const page of pages) {
-  const { html, headings } = markdownToHtml(page.body, page.rel);
+  const { html, headings } = markdownToHtml(page.body);
   const toc = tocFromHeadings(headings);
   const index = orderedPages.findIndex((candidate) => candidate.rel === page.rel);
   const prev = index > 0 ? orderedPages[index - 1] : null;
@@ -68,11 +68,10 @@ function readPages() {
       const description = frontmatter.description || "";
       return {
         rel,
-        outRel: rel === "index.md" ? "index.html" : rel.replace(/\.md$/, ".html"),
+        outRel: rel.replace(/\.md$/, ".html"),
         title,
         description,
         body,
-        frontmatter,
       };
     })
     .sort((a, b) => a.rel.localeCompare(b.rel));
@@ -235,7 +234,7 @@ function pagerHtml(prev, next) {
   </nav>`;
 }
 
-function markdownToHtml(markdown, fromRel) {
+function markdownToHtml(markdown) {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const out = [];
   const headings = [];
@@ -246,17 +245,17 @@ function markdownToHtml(markdown, fromRel) {
 
   const flushParagraph = () => {
     if (!paragraph.length) return;
-    out.push(`<p>${inlineMarkdown(paragraph.join(" "), fromRel)}</p>`);
+    out.push(`<p>${inlineMarkdown(paragraph.join(" "))}</p>`);
     paragraph = [];
   };
   const flushList = () => {
     if (!list) return;
-    out.push(`<${list.type}>${list.items.map((item) => `<li>${inlineMarkdown(item, fromRel)}</li>`).join("")}</${list.type}>`);
+    out.push(`<${list.type}>${list.items.map((item) => `<li>${inlineMarkdown(item)}</li>`).join("")}</${list.type}>`);
     list = null;
   };
   const flushBlockquote = () => {
     if (!blockquote.length) return;
-    out.push(`<blockquote><p>${inlineMarkdown(blockquote.join(" "), fromRel)}</p></blockquote>`);
+    out.push(`<blockquote><p>${inlineMarkdown(blockquote.join(" "))}</p></blockquote>`);
     blockquote = [];
   };
   const flushLoose = () => {
@@ -296,7 +295,7 @@ function markdownToHtml(markdown, fromRel) {
       if (level === 2 || level === 3) {
         headings.push({ level, id, title: inlineText(text) });
       }
-      out.push(`<h${level} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to ${escapeHtml(text)}">#</a>${inlineMarkdown(text, fromRel)}</h${level}>`);
+      out.push(`<h${level} id="${id}"><a class="anchor" href="#${id}" aria-label="Link to ${escapeHtml(text)}">#</a>${inlineMarkdown(text)}</h${level}>`);
       continue;
     }
 
@@ -402,7 +401,7 @@ function highlightByPatterns(source, patterns) {
   return html;
 }
 
-function inlineMarkdown(text, fromRel) {
+function inlineMarkdown(text) {
   const codeSpans = [];
   const withoutCode = text.replace(/`([^`]+)`/g, (_, code) => {
     const token = `\u0000CODE${codeSpans.length}\u0000`;
@@ -411,7 +410,7 @@ function inlineMarkdown(text, fromRel) {
   });
   const escaped = escapeHtml(withoutCode)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
-      const resolved = resolveHref(href, fromRel);
+      const resolved = resolveHref(href);
       return `<a href="${escapeHtml(resolved)}">${label}</a>`;
     });
   return escaped.replace(/\u0000CODE(\d+)\u0000/g, (_, index) => codeSpans[Number(index)]);
@@ -423,7 +422,7 @@ function inlineText(text) {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
 }
 
-function resolveHref(href, fromRel) {
+function resolveHref(href) {
   if (/^(?:https?:|mailto:|#)/.test(href)) return href;
   if (href.endsWith(".md")) return href.replace(/\.md$/, ".html");
   if (href.includes(".md#")) return href.replace(/\.md#/, ".html#");
