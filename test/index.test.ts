@@ -207,7 +207,6 @@ describe("clawpdf 0.2 API", () => {
     expect(result.images.map((image) => image.page)).toEqual([3, 1]);
     expect(result.images.map((image) => ({ width: image.width, height: image.height })))
       .toEqual(result.images.map((image) => readPngDimensions(image.bytes)));
-    expect(result.images[0]?.bytes.subarray(0, 8)).toEqual(Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(result.images[0]?.mimeType).toBe("image/png");
     expect(result.truncated.images).toBe(true);
 
@@ -324,10 +323,10 @@ describe("clawpdf 0.2 API", () => {
     expect(transparent.rgba[3]).toBe(0);
 
     const png = pdf.page(1).pngSync({ scale: 1 });
-    expect(Array.from(png.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(readPngDimensions(png)).toEqual({ width: 72, height: 36 });
 
     const compressed = await pdf.page(1).png({ scale: 1 });
-    expect(Array.from(compressed.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    expect(readPngDimensions(compressed)).toEqual({ width: 72, height: 36 });
     expect(compressed.byteLength).toBeLessThan(png.byteLength);
   });
 
@@ -394,13 +393,13 @@ describe("clawpdf 0.2 API", () => {
   });
 
   it("encodes standalone RGBA PNGs", async () => {
-    const stored = encodePng(Uint8Array.from([255, 0, 0, 255]), { width: 1, height: 1, compress: false });
-    expect(Array.from(stored.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-
-    const rgba = new Uint8Array(8 * 8 * 4).fill(255);
-    const compressed = await encodePng(rgba, { width: 8, height: 8 });
-    expect(Array.from(compressed.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-    expect(compressed.byteLength).toBeLessThan(encodePng(rgba, { width: 8, height: 8, compress: false }).byteLength);
+    const size = { width: 8, height: 4 };
+    const rgba = new Uint8Array(size.width * size.height * 4).fill(255);
+    const stored = encodePng(rgba, { ...size, compress: false });
+    const compressed = await encodePng(rgba, size);
+    expect(readPngDimensions(stored)).toEqual(size);
+    expect(readPngDimensions(compressed)).toEqual(size);
+    expect(compressed.byteLength).toBeLessThan(stored.byteLength);
 
     expect(() => encodePng(new Uint8Array(), { width: 0, height: 1, compress: false })).toThrow(PdfFormatError);
     expect(() => encodePng(new Uint8Array(3), { width: 1, height: 1, compress: false })).toThrow(PdfFormatError);
