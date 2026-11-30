@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { serializePdf } from "../test/fixtures/serialize-pdf.mjs";
+import { makeTextPdf } from "../test/fixtures/text-pdf.mjs";
 import { passwordProtectedPdf } from "../test/fixtures/password-protected.mjs";
 
 const root = process.cwd();
@@ -98,8 +98,12 @@ try {
   const json = JSON.parse(runCli(cli, [pdfPath, "--json"], { encoding: "utf8" }));
   assert(json.text.includes("CLI package smoke"), "JSON output did not include PDF text");
 
-  const cappedRange = runCli(cli, [pdfPath, "--pages", "1-1000000000", "--max-pages", "1"], { encoding: "utf8" });
-  assert(cappedRange.includes("CLI package smoke"), "page range cap extraction failed");
+  const pageSelection = JSON.parse(runCli(cli, ["-", "--pages", "2,1-1000000000", "--max-pages", "3", "--mode", "text", "--json"], {
+    input: makeTextPdf(["First page", "Second page", "Third page"]),
+    encoding: "utf8",
+  }));
+  assert(pageSelection.pagesProcessed.join(",") === "2,1,3", "overlapping ranges consumed the unique page budget");
+  assert(pageSelection.text.includes("Third page"), "selected third page text was omitted");
   assertFails(
     () => runCli(cli, [pdfPath, "--pages", "1-1000000000", "--max-pages", "100001"], { encoding: "utf8", stdio: "pipe" }),
     2,
@@ -197,7 +201,7 @@ async function testRemoteInputs(installedPackage, cli) {
     pathToFileURL(join(installedPackage, "dist", "index.js")).href
   );
   const bytes = makeTextPdf("Remote package smoke");
-  const largeBytes = makeTextPdf("Large remote package smoke", 100_000_000);
+  const largeBytes = makeTextPdf("Large remote package smoke", { paddingBytes: 100_000_000 });
   assert(largeBytes.length > 100_000_000, "large HTTP fixture must exceed 100 MB");
   const closed = new Set();
   const server = createServer((request, response) => {
@@ -323,21 +327,4 @@ function assertFails(run, exitCode, message) {
     throw error;
   }
   throw new Error(message);
-}
-
-function makeTextPdf(text, paddingBytes = 0) {
-  const escaped = text.replace(/[()\\]/g, (char) => `\\${char}`);
-  const content = `BT /F1 24 Tf 72 720 Td (${escaped}) Tj ET`;
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>`,
-    `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`,
-  ];
-  if (paddingBytes > 0) {
-    // An unused stream enlarges the download without expensive page rendering.
-    objects.push(`<< /Length ${paddingBytes} >>\nstream\n${" ".repeat(paddingBytes)}\nendstream`);
-  }
-  return Buffer.from(serializePdf(objects));
 }

@@ -1,3 +1,4 @@
+import { makeTextPdf } from "./fixtures/text-pdf.mjs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { type AddressInfo, type Socket } from "node:net";
@@ -5,7 +6,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { serializePdf } from "./fixtures/serialize-pdf.mjs";
 import { passwordProtectedPdf } from "./fixtures/password-protected.mjs";
 import {
   PDFIUM_RELEASE,
@@ -583,38 +583,4 @@ async function withPdfServer(bytes: Uint8Array, run: (baseUrl: string) => Promis
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
-}
-
-function makeTextPdf(text: string | string[], options: { width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; date?: string; modificationDate?: string } = {}): Uint8Array {
-  const pages = Array.isArray(text) ? text : [text];
-  const width = options.width ?? 612;
-  const height = options.height ?? 792;
-  const pageObjects: number[] = [];
-  const objects: string[] = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  let nextObject = 4;
-  for (const pageText of pages) {
-    const escaped = pageText.replace(/[()\\]/g, (char) => `\\${char}`);
-    const pageObject = nextObject;
-    const contentObject = nextObject + 1;
-    nextObject += 2;
-    pageObjects.push(pageObject);
-    const rotation = options.rotate === undefined ? "" : ` /Rotate ${options.rotate}`;
-    objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}]${rotation} /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentObject} 0 R >>`,
-      stream(pageText ? `BT /F1 24 Tf 72 ${Math.max(1, height - 72)} Td (${escaped}) Tj ET` : ""),
-    );
-  }
-  objects.splice(1, 0, `<< /Type /Pages /Kids [${pageObjects.map((object) => `${object} 0 R`).join(" ")}] /Count ${pages.length} >>`);
-  if (options.date !== undefined) {
-    const escapeDate = (value: string) => value.replace(/[()\\]/g, (char) => `\\${char}`);
-    objects.push(`<< /CreationDate (${escapeDate(options.date)}) /ModDate (${escapeDate(options.modificationDate ?? options.date)}) >>`);
-  }
-  return new TextEncoder().encode(serializePdf(objects, options.date === undefined ? undefined : objects.length));
-}
-
-function stream(content: string): string {
-  return `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`;
 }

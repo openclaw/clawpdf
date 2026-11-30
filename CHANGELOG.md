@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count unique CLI page selections toward `--max-pages` when ranges overlap.
+
 - Direct page rendering now respects exact pixel budgets at integral output sizes, including Letter pages at 150 DPI.
 
 - Restore creation and modification timestamps for PDFs with `Z00'00'` or `Z00'00` UTC suffixes, including macOS Preview exports. Thanks @brianmcguire and @trackoor. (#33, #34)
