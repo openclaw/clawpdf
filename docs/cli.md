@@ -62,7 +62,7 @@ instead of writing binary PNG bytes to stdout.
 ## Common Flags
 
 - `--mode auto|text|images|both` selects extraction behavior.
-- `--pages 1,3-5` selects one-based pages for extraction.
+- `--pages 1,3-5` selects one-based pages for extraction in first-seen order. Repeated pages count once toward `--max-pages`.
 - `--max-pages`, `--max-text-chars`, and `--min-text-chars` set extraction limits. The CLI caps extraction at 20 pages unless `--max-pages` is set, and rejects page lists above 100,000 pages.
 - `--dpi` or `--scale` controls image size.
 - `--max-pixels` and `--max-dimension` bound fallback image output.
