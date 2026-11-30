@@ -38,17 +38,17 @@ export function resolveRenderSize(
   if (options.width !== undefined) {
     width = positiveInteger("width", options.width);
     const scale = width / positiveFiniteNumber("page width", baseWidth);
-    height = Math.max(1, Math.ceil(baseHeight * scale));
+    height = requestedPixelSize(baseHeight, scale);
   } else if (options.height !== undefined) {
     height = positiveInteger("height", options.height);
     const scale = height / positiveFiniteNumber("page height", baseHeight);
-    width = Math.max(1, Math.ceil(baseWidth * scale));
+    width = requestedPixelSize(baseWidth, scale);
   } else {
     const scale = options.scale !== undefined
       ? positiveFiniteNumber("scale", options.scale)
       : positiveFiniteNumber("dpi", options.dpi ?? 96) / 72;
-    width = Math.max(1, Math.ceil(baseWidth * scale));
-    height = Math.max(1, Math.ceil(baseHeight * scale));
+    width = requestedPixelSize(baseWidth, scale);
+    height = requestedPixelSize(baseHeight, scale);
   }
 
   const pixels = width * height;
@@ -103,7 +103,7 @@ export function planImageRender(
 }
 
 // 792 * (150 / 72) is 1650 in real math and 1650.0000000000002 in float.
-// Ceil of that exact page is one pixel too tall, so snap before comparing.
+// Ceil of that exact page is one pixel too tall, so snap to the nearest integer before rounding up.
 function requestedPixelSize(pageSize: number, scale: number): number {
   const raw = pageSize * scale;
   const nearest = Math.round(raw);
