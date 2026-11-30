@@ -210,7 +210,7 @@ export class DocumentImpl implements PdfDocument {
     return this.withLoadedPage(pageNumber, (page) => {
       const pageWidth = this.engine.module._FPDF_GetPageWidth(page);
       const pageHeight = this.engine.module._FPDF_GetPageHeight(page);
-      const size = resolveRenderSize(pageWidth, pageHeight, 0, options, this.engine.maxRenderPixels);
+      const size = resolveRenderSize(pageWidth, pageHeight, options, this.engine.maxRenderPixels);
       const byteLength = size.width * size.height * 4;
       const bitmapPtr = this.engine.malloc(byteLength);
       const bitmap = this.engine.module._FPDFBitmap_CreateEx(
