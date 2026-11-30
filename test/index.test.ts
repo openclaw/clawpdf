@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { passwordProtectedPdf } from "./fixtures/password-protected.mjs";
 import {
   PDFIUM_RELEASE,
   PdfBudgetError,
@@ -23,7 +24,6 @@ import {
 } from "../src/index.js";
 import { toDataUrls, toMessageContent } from "../src/adapters/index.js";
 import { type EngineImpl } from "../src/engine.js";
-import { passwordProtectedPdf } from "./fixtures/password-protected.mjs";
 
 describe("clawpdf 0.2 API", () => {
   it("opens a PDF and exposes one-based page APIs", async () => {
