@@ -1,6 +1,6 @@
 import { type DocumentImpl, type TextOptions } from "./document.js";
 import { type PdfEngine } from "./engine.js";
-import { type PdfInput, type PdfInputOptions } from "./input.js";
+import { type PdfInputOptions } from "./input.js";
 import { PdfFormatError } from "./errors.js";
 import { planImageRender, positiveFiniteNumber, positiveInteger } from "./render.js";
 
@@ -41,8 +41,6 @@ export type PdfImage = {
   bytes: Uint8Array;
   mimeType: "image/png";
 };
-
-export type ExtractPdf = (input: PdfInput, options?: ExtractOptions) => Promise<ExtractResult>;
 
 const defaultMaxTextChars = 200_000;
 const defaultMinTextChars = 200;

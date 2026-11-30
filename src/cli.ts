@@ -32,7 +32,6 @@ type ParsedArgs = {
   plain: boolean;
   quiet: boolean;
   verbose: boolean;
-  noInput: boolean;
   help: boolean;
   version: boolean;
   password?: string;
@@ -145,7 +144,6 @@ function parseArgs(argv: string[]): ParsedArgs {
     plain: false,
     quiet: false,
     verbose: false,
-    noInput: false,
     help: false,
     version: false,
   };
@@ -186,8 +184,6 @@ function parseArgs(argv: string[]): ParsedArgs {
         parsed.verbose = true;
         break;
       case "--no-input":
-        parsed.noInput = true;
-        break;
       case "--no-color":
         break;
       case "--password":
