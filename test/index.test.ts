@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { passwordProtectedPdf } from "./fixtures/password-protected.mjs";
 import {
@@ -50,14 +51,14 @@ describe("clawpdf 0.2 API", () => {
   it("loads convenience inputs from Node paths, URLs, and Blobs", async () => {
     const dir = await mkdtemp(join(tmpdir(), "clawpdf-"));
     try {
-      const file = join(dir, "report.pdf");
+      const file = join(dir, "report #1.pdf");
       const bytes = makeTextPdf("Path input");
       await writeFile(file, bytes);
 
       await using pathPdf = await openPdf(file);
       expect(pathPdf.text()).toContain("Path input");
 
-      await using fileUrlPdf = await openPdf(new URL(`file://${file}`));
+      await using fileUrlPdf = await openPdf(pathToFileURL(file));
       expect(fileUrlPdf.text()).toContain("Path input");
 
       await using blobPdf = await openPdf(new Blob([bytes]));
@@ -89,9 +90,9 @@ describe("clawpdf 0.2 API", () => {
     ["D:20240229", "2024-02-29T00:00:00.000Z"],
     ["D:00990101", "0099-01-01T00:00:00.000Z"],
   ])("reads metadata date %s as %s", async (value, expected) => {
-    await using pdf = await openPdf(makeTextPdf("Metadata", { date: value }));
+    await using pdf = await openPdf(makeTextPdf("Metadata", { date: value, modificationDate: "D:20270101" }));
     expect(pdf.metadata.creationDate?.toISOString()).toBe(expected);
-    expect(pdf.metadata.modificationDate?.toISOString()).toBe(expected);
+    expect(pdf.metadata.modificationDate?.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 
   it.each([
@@ -573,7 +574,7 @@ async function withPdfServer(bytes: Uint8Array, run: (baseUrl: string) => Promis
   }
 }
 
-function makeTextPdf(text: string | string[], options: { width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; date?: string } = {}): Uint8Array {
+function makeTextPdf(text: string | string[], options: { width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; date?: string; modificationDate?: string } = {}): Uint8Array {
   const pages = Array.isArray(text) ? text : [text];
   const width = options.width ?? 612;
   const height = options.height ?? 792;
@@ -597,8 +598,8 @@ function makeTextPdf(text: string | string[], options: { width?: number; height?
   }
   objects.splice(1, 0, `<< /Type /Pages /Kids [${pageObjects.map((object) => `${object} 0 R`).join(" ")}] /Count ${pages.length} >>`);
   if (options.date !== undefined) {
-    const date = options.date.replace(/[()\\]/g, (char) => `\\${char}`);
-    objects.push(`<< /CreationDate (${date}) /ModDate (${date}) >>`);
+    const escapeDate = (value: string) => value.replace(/[()\\]/g, (char) => `\\${char}`);
+    objects.push(`<< /CreationDate (${escapeDate(options.date)}) /ModDate (${escapeDate(options.modificationDate ?? options.date)}) >>`);
   }
   let body = "%PDF-1.4\n";
   const offsets = [0];

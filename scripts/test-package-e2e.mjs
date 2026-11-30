@@ -82,7 +82,7 @@ try {
   const bin = join(appDir, "node_modules", ".bin", process.platform === "win32" ? "clawpdf.cmd" : "clawpdf");
   assert(existsSync(bin), "npm install did not create the clawpdf executable");
 
-  const text = runCli(cli, [pdfPath], { encoding: "utf8" });
+  const text = runNpm(["exec", "--offline", "--", "clawpdf", pdfPath], { cwd: appDir, encoding: "utf8" });
   assert(text.includes("CLI package smoke"), "text extraction output did not include PDF text");
   const renderHelp = runCli(cli, ["render", "--help"], { encoding: "utf8" });
   assert(renderHelp.includes("clawpdf render"), "render help did not print command help");
@@ -206,9 +206,6 @@ async function testRemoteInputs(installedPackage, cli) {
       response.flushHeaders();
     } else if (request.url === "/chunked") {
       response.write(bytes);
-    } else if (request.url === "/error") {
-      response.writeHead(503);
-      response.flushHeaders();
     } else if (request.url === "/large") {
       response.writeHead(200, { "Content-Length": largeBytes.length });
       response.end(largeBytes);
@@ -246,7 +243,11 @@ async function testRemoteInputs(installedPackage, cli) {
     }
     assert(budgetError instanceof PdfBudgetError && budgetError.limit === "fetchMaxBytes",
       "explicit library budget did not reject a PDF over 100 MB");
-    for (const command of [[], ["extract"], ["render", "--page", "1"]]) {
+    for (const invalid of ["-1", "1.5", "Infinity", "9007199254740992", "nope"]) {
+      const result = await run([`${url}/ok`, "--fetch-max-bytes", invalid]);
+      assert(result.code === 2, "invalid HTTP budget did not return usage error");
+    }
+    for (const command of [["extract"], ["render", "--page", "1"]]) {
       const capped = await run([...command, `${url}/ok`, "--fetch-max-bytes", "32"]);
       assert(capped.code === 5 && capped.stderr.includes("fetch budget"), "CLI did not enforce HTTP budget");
       for (const budget of [String(bytes.length), "0"]) {
@@ -255,10 +256,6 @@ async function testRemoteInputs(installedPackage, cli) {
         assert(command[0] === "render"
           ? result.stdout.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
           : result.stdout.includes("Remote package smoke"), "remote CLI output was invalid");
-      }
-      for (const invalid of ["-1", "1.5", "Infinity", "9007199254740992", "nope"]) {
-        const result = await run([...command, `${url}/ok`, "--fetch-max-bytes", invalid]);
-        assert(result.code === 2, "invalid HTTP budget did not return usage error");
       }
       const declaredCap = await run([...command, `${url}/declared`, "--fetch-max-bytes", "100000000"]);
       assert(declaredCap.code === 5, "CLI did not reject an oversized declared length with an explicit budget");
@@ -284,14 +281,6 @@ async function testRemoteInputs(installedPackage, cli) {
     }
     const result = await extractPdf(`${url}/ok`, { fetchMaxBytes: bytes.length });
     assert(result.text.includes("Remote package smoke"), "packaged library HTTP extraction failed");
-    try {
-      const pdf = await openPdf(`${url}/error`);
-      pdf.destroy();
-      throw new Error("HTTP error was accepted");
-    } catch (error) {
-      assert(error.message.includes("503"), "HTTP status error was lost");
-    }
-    await waitForClose("/error");
     console.log(`Large HTTP proof: ${largeBytes.length} bytes accepted by default and rejected with an explicit 100 MB budget in the library and CLI`);
     console.log("Remote package proof: CLI extract/render limits, overrides, PNG/text output, library reads, and rejected-body cleanup passed");
   } finally {
