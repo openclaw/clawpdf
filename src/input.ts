@@ -1,3 +1,4 @@
+import { concatBytes } from "./bytes.js";
 import { PdfBudgetError, PdfError, PdfFormatError } from "./errors.js";
 
 export type PdfInput = Uint8Array | ArrayBuffer | string | URL | Blob;
@@ -170,7 +171,7 @@ async function readCappedBody(url: URL, response: Response, maxBytes: number): P
   } finally {
     reader.releaseLock();
   }
-  return concatUint8(chunks, received);
+  return concatBytes(chunks, received);
 }
 
 function parseContentLength(header: string | null): number | undefined {
@@ -182,16 +183,6 @@ function parseContentLength(header: string | null): number | undefined {
   }
   // Larger decimal values (including Infinity) exceed every supported budget.
   return Number(header);
-}
-
-function concatUint8(chunks: Uint8Array[], total: number): Uint8Array {
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
 }
 
 function isSupportedUrlProtocol(protocol: string): boolean {
