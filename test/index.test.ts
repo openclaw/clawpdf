@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { serializePdf } from "./fixtures/serialize-pdf.mjs";
 import { passwordProtectedPdf } from "./fixtures/password-protected.mjs";
 import {
   PDFIUM_RELEASE,
@@ -611,22 +612,7 @@ function makeTextPdf(text: string | string[], options: { width?: number; height?
     const escapeDate = (value: string) => value.replace(/[()\\]/g, (char) => `\\${char}`);
     objects.push(`<< /CreationDate (${escapeDate(options.date)}) /ModDate (${escapeDate(options.modificationDate ?? options.date)}) >>`);
   }
-  let body = "%PDF-1.4\n";
-  const offsets = [0];
-  for (let i = 0; i < objects.length; i += 1) {
-    offsets.push(Buffer.byteLength(body, "utf8"));
-    body += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
-  }
-  const xrefOffset = Buffer.byteLength(body, "utf8");
-  body += `xref\n0 ${objects.length + 1}\n`;
-  body += "0000000000 65535 f \n";
-  for (const offset of offsets.slice(1)) {
-    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  }
-  const info = options.date === undefined ? "" : ` /Info ${objects.length} 0 R`;
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R${info} >>\n`;
-  body += `startxref\n${xrefOffset}\n%%EOF\n`;
-  return new TextEncoder().encode(body);
+  return new TextEncoder().encode(serializePdf(objects, options.date === undefined ? undefined : objects.length));
 }
 
 function stream(content: string): string {

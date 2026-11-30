@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { serializePdf } from "../test/fixtures/serialize-pdf.mjs";
 import { passwordProtectedPdf } from "../test/fixtures/password-protected.mjs";
 
 const root = process.cwd();
@@ -338,18 +339,5 @@ function makeTextPdf(text, paddingBytes = 0) {
     // An unused stream enlarges the download without expensive page rendering.
     objects.push(`<< /Length ${paddingBytes} >>\nstream\n${" ".repeat(paddingBytes)}\nendstream`);
   }
-  let body = "%PDF-1.4\n";
-  const offsets = [0];
-  for (let index = 0; index < objects.length; index += 1) {
-    offsets.push(Buffer.byteLength(body, "utf8"));
-    body += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
-  }
-  const xrefOffset = Buffer.byteLength(body, "utf8");
-  body += `xref\n0 ${objects.length + 1}\n`;
-  body += "0000000000 65535 f \n";
-  for (const offset of offsets.slice(1)) {
-    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  }
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-  return Buffer.from(body);
+  return Buffer.from(serializePdf(objects));
 }
