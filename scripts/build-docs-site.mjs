@@ -300,27 +300,16 @@ function markdownToHtml(markdown, fromRel) {
       continue;
     }
 
-    const unordered = line.match(/^\s*-\s+(.+)$/);
-    if (unordered) {
+    const listItem = line.match(/^\s*(-|\d+\.)\s+(.+)$/);
+    if (listItem) {
       flushParagraph();
       flushBlockquote();
-      if (!list || list.type !== "ul") {
+      const type = listItem[1] === "-" ? "ul" : "ol";
+      if (!list || list.type !== type) {
         flushList();
-        list = { type: "ul", items: [] };
+        list = { type, items: [] };
       }
-      list.items.push(unordered[1]);
-      continue;
-    }
-
-    const ordered = line.match(/^\s*\d+\.\s+(.+)$/);
-    if (ordered) {
-      flushParagraph();
-      flushBlockquote();
-      if (!list || list.type !== "ol") {
-        flushList();
-        list = { type: "ol", items: [] };
-      }
-      list.items.push(ordered[1]);
+      list.items.push(listItem[2]);
       continue;
     }
 

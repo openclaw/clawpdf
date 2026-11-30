@@ -412,20 +412,8 @@ async function runExtract(input: string | Uint8Array, parsed: ParsedArgs, passwo
     await writeImages(parsed.outputDir, result);
   }
   if (parsed.inline && parsed.inline !== "none" && result.images.length > 0) {
-    const inline = renderInlineImages({
-      mode: parsed.inline,
-      env: process.env,
-      stdout: process.stdout,
-      images: result.images.map((image) => ({
-        data: image.bytes,
-        name: `page-${image.page}.png`,
-        label: `Page ${image.page}`,
-      })),
-    });
-    if (inline.rendered === 0) {
-      const hint = parsed.outputDir ? `Images saved to ${parsed.outputDir}. ` : "";
-      process.stderr.write(`${hint}Inline images unavailable for this terminal.\n`);
-    }
+    const hint = parsed.outputDir ? `Images saved to ${parsed.outputDir}. ` : "";
+    writeInlinePages(parsed.inline, result.images, hint);
   }
   if (parsed.json) {
     process.stdout.write(`${JSON.stringify(jsonResult(result), null, 2)}\n`);
@@ -469,6 +457,26 @@ function jsonResult(result: ExtractResult): object {
   };
 }
 
+function writeInlinePages(
+  mode: InlineImageMode,
+  pages: readonly { page: number; bytes: Uint8Array }[],
+  savedHint: string,
+): void {
+  const { rendered } = renderInlineImages({
+    mode,
+    env: process.env,
+    stdout: process.stdout,
+    images: pages.map(({ page, bytes }) => ({
+      data: bytes,
+      name: `page-${page}.png`,
+      label: `Page ${page}`,
+    })),
+  });
+  if (rendered === 0) {
+    process.stderr.write(`${savedHint}Inline images unavailable for this terminal.\n`);
+  }
+}
+
 async function runRender(input: string | Uint8Array, parsed: ParsedArgs, password: string | undefined): Promise<void> {
   const openOptions: OpenPdfOptions = {};
   if (password !== undefined) {
@@ -495,20 +503,8 @@ async function runRender(input: string | Uint8Array, parsed: ParsedArgs, passwor
         await writeFile(parsed.output, png);
       }
       if (parsed.inline && parsed.inline !== "none") {
-        const inline = renderInlineImages({
-          mode: parsed.inline,
-          env: process.env,
-          stdout: process.stdout,
-          images: [{
-            data: png,
-            name: `page-${parsed.page ?? 1}.png`,
-            label: `Page ${parsed.page ?? 1}`,
-          }],
-        });
-        if (inline.rendered === 0) {
-          const hint = parsed.output ? `Image saved to ${parsed.output}. ` : "";
-          process.stderr.write(`${hint}Inline images unavailable for this terminal.\n`);
-        }
+        const hint = parsed.output ? `Image saved to ${parsed.output}. ` : "";
+        writeInlinePages(parsed.inline, [{ page: parsed.page ?? 1, bytes: png }], hint);
         return;
       }
       if (!parsed.output) {
