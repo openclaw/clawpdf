@@ -488,25 +488,21 @@ async function runRender(input: string | Uint8Array, parsed: ParsedArgs, passwor
   const engine = await createEngine(engineOptions);
   try {
     const pdf = await engine.open(input, openOptions);
-    try {
-      const renderOptions: RenderOptions = {};
-      if (parsed.dpi !== undefined) renderOptions.dpi = parsed.dpi;
-      if (parsed.scale !== undefined) renderOptions.scale = parsed.scale;
-      if (parsed.forms !== undefined) renderOptions.forms = parsed.forms;
-      const png = await pdf.page(parsed.page ?? 1).png(renderOptions);
-      if (parsed.output) {
-        await writeFile(parsed.output, png);
-      }
-      if (parsed.inline && parsed.inline !== "none") {
-        const hint = parsed.output ? `Image saved to ${parsed.output}. ` : "";
-        writeInlinePages(parsed.inline, [{ page: parsed.page ?? 1, bytes: png }], hint, parsed.quiet);
-        return;
-      }
-      if (!parsed.output) {
-        process.stdout.write(png);
-      }
-    } finally {
-      pdf.destroy();
+    const renderOptions: RenderOptions = {};
+    if (parsed.dpi !== undefined) renderOptions.dpi = parsed.dpi;
+    if (parsed.scale !== undefined) renderOptions.scale = parsed.scale;
+    if (parsed.forms !== undefined) renderOptions.forms = parsed.forms;
+    const png = await pdf.page(parsed.page ?? 1).png(renderOptions);
+    if (parsed.output) {
+      await writeFile(parsed.output, png);
+    }
+    if (parsed.inline && parsed.inline !== "none") {
+      const hint = parsed.output ? `Image saved to ${parsed.output}. ` : "";
+      writeInlinePages(parsed.inline, [{ page: parsed.page ?? 1, bytes: png }], hint, parsed.quiet);
+      return;
+    }
+    if (!parsed.output) {
+      process.stdout.write(png);
     }
   } finally {
     await engine.destroy();
