@@ -319,7 +319,10 @@ function markdownToHtml(markdown) {
       continue;
     }
 
-    flushList();
+    if (list) {
+      list.items[list.items.length - 1] += ` ${line.trim()}`;
+      continue;
+    }
     flushBlockquote();
     paragraph.push(line.trim());
   }
