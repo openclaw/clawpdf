@@ -10,19 +10,20 @@ const execFileAsync = promisify(execFile);
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 describe("docs site builder", () => {
-  it("builds the table of contents from parsed headings", async () => {
+  it("renders headings and wrapped list items in the built site", async () => {
     const temp = await mkdtemp(join(tmpdir(), "clawpdf-docs-"));
     try {
       await cp(join(root, "docs"), join(temp, "docs"), { recursive: true });
       await appendFile(
         join(temp, "docs", "loading.md"),
-        "\n## <scr<script>ipt> and [openPdf](api-reference.md) with `signal`\n",
+        "\n## <scr<script>ipt> and [openPdf](api-reference.md) with `signal`\n\n- First option\n  with `detail`\n- Second option\n",
       );
 
       await execFileAsync(process.execPath, [join(root, "scripts", "build-docs-site.mjs")], { cwd: temp });
       const html = await readFile(join(temp, "site", "loading.html"), "utf8");
       const toc = html.match(/<aside class="toc"[\s\S]*?<\/aside>/)?.[0];
 
+      expect(html).toContain("<ul><li>First option with <code>detail</code></li><li>Second option</li></ul>");
       expect(toc).toBeDefined();
       expect(toc).toContain("&lt;scr&lt;script&gt;ipt&gt; and openPdf with signal");
       expect(toc).not.toContain("<scr<script>ipt>");
