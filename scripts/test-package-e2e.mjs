@@ -120,6 +120,13 @@ try {
 
   const png = runCli(cli, ["render", pdfPath, "--page", "1"]);
   assert(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "render output is not a PNG");
+  for (const flag of ["--json", "--plain"]) {
+    assert.throws(
+      () => runCli(cli, ["render", pdfPath, "--page", "1", flag], { stdio: "pipe" }),
+      { status: 2 },
+      `render accepted extraction output flag ${flag}`,
+    );
+  }
 
   for (const args of [["render", pdfPath, "--page", "1"], [pdfPath, "--mode", "images"]]) {
     const inlineArgs = [cli, ...args, "--inline", "auto"];

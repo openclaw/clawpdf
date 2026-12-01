@@ -56,6 +56,7 @@ clawpdf render report.pdf --page 1 --inline auto
 ```
 
 Rendering writes PNG bytes to stdout unless `-o, --output` is provided.
+Use `extract` for `--json` or `--plain` output.
 Use `--inline auto|kitty|iterm|none` to render the page in supported terminals
 instead of writing binary PNG bytes to stdout.
 
