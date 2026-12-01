@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
@@ -89,9 +90,9 @@ try {
   assert(renderHelp.includes("clawpdf render"), "render help did not print command help");
   assert(renderHelp.includes("--fetch-max-bytes"), "help did not document the HTTP body budget");
   await testRemoteInputs(installedPackage, cli);
-  assertFails(
+  assert.throws(
     () => runCli(cli, [pdfPath, "--json", "--inline", "auto"], { encoding: "utf8", stdio: "pipe" }),
-    2,
+    { status: 2 },
     "inline JSON conflict did not fail as invalid usage",
   );
 
@@ -104,9 +105,9 @@ try {
   }));
   assert(pageSelection.pagesProcessed.join(",") === "2,1,3", "overlapping ranges consumed the unique page budget");
   assert(pageSelection.text.includes("Third page"), "selected third page text was omitted");
-  assertFails(
+  assert.throws(
     () => runCli(cli, [pdfPath, "--pages", "1-1000000000", "--max-pages", "100001"], { encoding: "utf8", stdio: "pipe" }),
-    2,
+    { status: 2 },
     "oversized page range did not fail as invalid usage",
   );
 
@@ -317,22 +318,4 @@ function runNpm(args, options = {}) {
 
 function runCli(cli, args, options = {}) {
   return execFileSync(process.execPath, [cli, ...args], options);
-}
-
-function assert(condition, message) {
-  if (!condition) {
-    throw new Error(message);
-  }
-}
-
-function assertFails(run, exitCode, message) {
-  try {
-    run();
-  } catch (error) {
-    if (error && typeof error === "object" && "status" in error && error.status === exitCode) {
-      return;
-    }
-    throw error;
-  }
-  throw new Error(message);
 }
