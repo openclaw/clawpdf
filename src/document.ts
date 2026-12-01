@@ -196,7 +196,7 @@ export class DocumentImpl implements PdfDocument {
           if (length <= 0) {
             return "";
           }
-          return textDecoder.decode(this.engine.module.HEAPU8.slice(textPtr, textPtr + (length - 1) * 2));
+          return textDecoder.decode(this.engine.module.HEAPU8.subarray(textPtr, textPtr + (length - 1) * 2));
         } finally {
           this.engine.module.wasmExports.free(textPtr);
         }
@@ -323,7 +323,7 @@ export class DocumentImpl implements PdfDocument {
         if (written <= 2) {
           return undefined;
         }
-        const text = textDecoder.decode(this.engine.module.HEAPU8.slice(textPtr, textPtr + written - 2));
+        const text = textDecoder.decode(this.engine.module.HEAPU8.subarray(textPtr, textPtr + written - 2));
         return text || undefined;
       } finally {
         this.engine.module.wasmExports.free(textPtr);
