@@ -78,8 +78,6 @@ Examples:
 Global flags:
   -h, --help                 Show help
   --version                  Print version
-  --json                     Print structured JSON
-  --plain                    Print plain text output
   -q, --quiet                Suppress non-error diagnostics
   -v, --verbose              Print verbose diagnostics to stderr
   --no-color                 Disable color output
@@ -87,6 +85,8 @@ Global flags:
   --fetch-max-bytes <n>      HTTP(S) body limit in bytes (default: 0, unlimited)
 
 Extraction flags:
+  --json                     Print structured JSON
+  --plain                    Print plain text output
   --password <value>         PDF password
   --password-file <path>     Read PDF password from file
   --mode <mode>              auto, text, images, or both (default: text)
@@ -262,6 +262,9 @@ function parseArgs(argv: string[]): ParsedArgs {
   }
   if (parsed.json && parsed.plain) {
     throw new CliError("Use at most one of --json or --plain", 2);
+  }
+  if (parsed.command === "render" && (parsed.json || parsed.plain)) {
+    throw new CliError("render outputs PNG images. Use extract for --json or --plain", 2);
   }
   if (parsed.json && parsed.inline && parsed.inline !== "none") {
     throw new CliError("--inline is not supported with --json output", 2);

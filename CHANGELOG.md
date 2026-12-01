@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject `--json` and `--plain` on the render command before writing PNG bytes.
 - Count unique CLI page selections toward `--max-pages` when ranges overlap.
 - Honor `--quiet` when an extraction or render cannot display inline images in the terminal.
 
