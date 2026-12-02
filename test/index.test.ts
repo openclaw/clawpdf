@@ -143,22 +143,16 @@ describe("clawpdf 0.2 API", () => {
   it("caps remote PDF response bodies before buffering them", async () => {
     const bytes = makeTextPdf("Oversized input");
     await withPdfServer(bytes, async (baseUrl) => {
-      await expect(rejectRemotePdf(`${baseUrl}/ok`, { fetchMaxBytes: 32 }))
-        .resolves.toBeInstanceOf(PdfBudgetError);
-      await expect(rejectRemotePdf(`${baseUrl}/oversize-length`, { fetchMaxBytes: 64 }))
-        .resolves.toMatchObject({ name: "PdfBudgetError", limit: "fetchMaxBytes" });
-      await expect(rejectRemotePdf(`${baseUrl}/chunked-oversize`, { fetchMaxBytes: 64 }))
-        .resolves.toBeInstanceOf(PdfBudgetError);
-      await expect(rejectRemotePdf(`${baseUrl}/declared-huge`, { fetchMaxBytes: 64 }))
-        .resolves.toBeInstanceOf(PdfBudgetError);
+      const openWithLimit = (path: string, fetchMaxBytes: number) =>
+        openPdf(`${baseUrl}${path}`, { fetchMaxBytes }).then((pdf) => pdf.destroy());
+      await expect(openWithLimit("/ok", 32)).rejects.toBeInstanceOf(PdfBudgetError);
+      await expect(openWithLimit("/oversize-length", 64))
+        .rejects.toMatchObject({ name: "PdfBudgetError", limit: "fetchMaxBytes" });
+      await expect(openWithLimit("/chunked-oversize", 64)).rejects.toBeInstanceOf(PdfBudgetError);
+      await expect(openWithLimit("/declared-huge", 64)).rejects.toBeInstanceOf(PdfBudgetError);
       await expect(openPdf(`${baseUrl}/declared-unsafe`, { fetchTimeoutMs: 100, fetchMaxBytes: 64 }))
         .rejects.toBeInstanceOf(PdfBudgetError);
-      await expect(extractPdf(`${baseUrl}/ok`, { fetchMaxBytes: 32 }).then(
-        () => {
-          throw new Error("expected extractPdf to reject an oversize HTTP body");
-        },
-        (error: unknown) => error,
-      )).resolves.toBeInstanceOf(PdfBudgetError);
+      await expect(extractPdf(`${baseUrl}/ok`, { fetchMaxBytes: 32 })).rejects.toBeInstanceOf(PdfBudgetError);
       await expect(openPdf(`${baseUrl}/ok`, { fetchMaxBytes: -1 }))
         .rejects.toThrow("fetchMaxBytes must be an integer");
 
@@ -516,16 +510,6 @@ function readPngDimensions(bytes: Uint8Array): { width: number; height: number }
   expect(bytes.subarray(0, 8)).toEqual(Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
-}
-
-async function rejectRemotePdf(url: string, options: { fetchMaxBytes?: number } = {}): Promise<unknown> {
-  try {
-    const pdf = await openPdf(url, options);
-    pdf.destroy();
-    throw new Error("expected openPdf to reject an oversize HTTP body");
-  } catch (error) {
-    return error;
-  }
 }
 
 async function withPdfServer(bytes: Uint8Array, run: (baseUrl: string) => Promise<void>): Promise<void> {
