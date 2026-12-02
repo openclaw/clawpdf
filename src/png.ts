@@ -4,6 +4,18 @@ import { PdfFormatError } from "./errors.js";
 const pngSignature = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const crcTable = makeCrcTable();
 
+export function pngSize(data: Uint8Array): { width: number; height: number } | null {
+  if (data.byteLength < 24) return null;
+  if (!pngSignature.every((byte, index) => data[index] === byte)) {
+    return null;
+  }
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
+  if (width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
 export function encodePngRgba(width: number, height: number, rgba: Uint8Array): Uint8Array {
   validatePngInput(width, height, rgba);
 
