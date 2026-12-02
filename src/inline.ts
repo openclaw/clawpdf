@@ -1,3 +1,5 @@
+import { pngSize } from "./png.js";
+
 export type InlineImageMode = "none" | "auto" | "kitty" | "iterm";
 export type InlineImageProtocol = "none" | "kitty" | "iterm";
 
@@ -94,27 +96,6 @@ function safeTerminalText(value: string): string {
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/[\x00-\x1f\x7f-\x9f]/g, "");
-}
-
-function pngSize(data: Uint8Array): { width: number; height: number } | null {
-  if (data.byteLength < 24) return null;
-  if (
-    data[0] !== 0x89 ||
-    data[1] !== 0x50 ||
-    data[2] !== 0x4e ||
-    data[3] !== 0x47 ||
-    data[4] !== 0x0d ||
-    data[5] !== 0x0a ||
-    data[6] !== 0x1a ||
-    data[7] !== 0x0a
-  ) {
-    return null;
-  }
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const width = view.getUint32(16);
-  const height = view.getUint32(20);
-  if (width <= 0 || height <= 0) return null;
-  return { width, height };
 }
 
 function inlineCellSize({
