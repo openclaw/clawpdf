@@ -120,6 +120,17 @@ try {
 
   const png = runCli(cli, ["render", pdfPath, "--page", "1"]);
   assert(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "render output is not a PNG");
+  const renderedPage = join(temp, "rendered.png");
+  assert.equal(runCli(cli, ["render", pdfPath, "--page", "1", "-o", renderedPage]).length, 0);
+  assert.deepEqual(readFileSync(renderedPage), png);
+  for (const args of [
+    [pdfPath, "-o", renderedPage],
+    ["render", pdfPath, "--page", "1", "--outdir", imageDir],
+    ["render", pdfPath, "--page", "1", "--output", ""],
+    ["extract", pdfPath, "--output-dir", ""],
+  ]) {
+    assert.throws(() => runCli(cli, args, { stdio: "pipe" }), { status: 2 });
+  }
   for (const flag of ["--json", "--plain"]) {
     assert.throws(
       () => runCli(cli, ["render", pdfPath, "--page", "1", flag], { stdio: "pipe" }),
