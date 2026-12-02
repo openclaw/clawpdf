@@ -136,11 +136,12 @@ try {
     ["extract", pdfPath, "--output-dir", ""],
     ["render", pdfPath, "--page", "1", "--json"],
     ["render", pdfPath, "--page", "1", "--plain"],
+    ["render", pdfPath, "--page", "1", "--max-dimension", "32", "--password-file", join(temp, "missing-password")],
   ]) {
     assert.throws(
       () => runCli(cli, args, { stdio: "pipe", encoding: "utf8" }),
       { status: 2, stdout: "" },
-      `invalid output options: ${args.slice(1).join(" ")}`,
+      `invalid CLI options: ${args.slice(1).join(" ")}`,
     );
   }
 
