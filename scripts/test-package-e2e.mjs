@@ -128,14 +128,13 @@ try {
     ["render", pdfPath, "--page", "1", "--outdir", imageDir],
     ["render", pdfPath, "--page", "1", "--output", ""],
     ["extract", pdfPath, "--output-dir", ""],
+    ["render", pdfPath, "--page", "1", "--json"],
+    ["render", pdfPath, "--page", "1", "--plain"],
   ]) {
-    assert.throws(() => runCli(cli, args, { stdio: "pipe" }), { status: 2 });
-  }
-  for (const flag of ["--json", "--plain"]) {
     assert.throws(
-      () => runCli(cli, ["render", pdfPath, "--page", "1", flag], { stdio: "pipe" }),
-      { status: 2 },
-      `render accepted extraction output flag ${flag}`,
+      () => runCli(cli, args, { stdio: "pipe", encoding: "utf8" }),
+      { status: 2, stdout: "" },
+      `invalid output options: ${args.slice(1).join(" ")}`,
     );
   }
 
