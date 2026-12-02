@@ -20,6 +20,7 @@ cat report.pdf | clawpdf -
 
 The default command is shorthand for `clawpdf extract` and prints extracted text
 to stdout. Diagnostics and errors go to stderr.
+To save the text, redirect stdout with `clawpdf report.pdf > report.txt`.
 
 ## JSON Output
 
@@ -56,6 +57,7 @@ clawpdf render report.pdf --page 1 --inline auto
 ```
 
 Rendering writes PNG bytes to stdout unless `-o, --output` is provided.
+Give `--output` a file path. Use `extract --output-dir` to save multiple page images.
 Use `extract` for `--json` or `--plain` output.
 Use `--inline auto|kitty|iterm|none` to render the page in supported terminals
 instead of writing binary PNG bytes to stdout.
