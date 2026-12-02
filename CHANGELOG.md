@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject output destinations intended for the other CLI command before processing the PDF.
+
 - Keep wrapped option descriptions inside their list items on the documentation site.
 
 - Count unique CLI page selections toward `--max-pages` when ranges overlap.

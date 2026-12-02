@@ -70,7 +70,7 @@ instead of writing binary PNG bytes to stdout.
 - `--forms` and `--no-forms` control form rendering.
 - `--password <value>` or `--password-file <path>` opens encrypted PDFs.
 - `--fetch-max-bytes <n>` opts into an HTTP(S) response-body budget for extraction and rendering (default: `0`, unlimited). Use a positive safe integer to limit downloads, or `0` to disable the cap. Local files and stdin are unaffected.
-- `--output-dir <dir>` writes extracted fallback images as `page-N.png`.
+- `extract --output-dir <dir>` writes extracted fallback images as `page-N.png`. To save one rendered page, use `render -o <file>`.
 - `--inline auto|kitty|iterm|none` renders extracted or rendered PNGs inline in supported terminals. It is not supported with `--json`.
 - `-q, --quiet` suppresses the message when the terminal cannot display inline images. Errors still go to stderr.
 

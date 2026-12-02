@@ -120,11 +120,16 @@ try {
 
   const png = runCli(cli, ["render", pdfPath, "--page", "1"]);
   assert(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "render output is not a PNG");
-  for (const flag of ["--json", "--plain"]) {
+  for (const args of [
+    ["render", pdfPath, "--page", "1", "--json"],
+    ["render", pdfPath, "--page", "1", "--plain"],
+    ["render", pdfPath, "--page", "1", "--output-dir", imageDir],
+    ["extract", pdfPath, "-o", join(temp, "ignored.png")],
+  ]) {
     assert.throws(
-      () => runCli(cli, ["render", pdfPath, "--page", "1", flag], { stdio: "pipe" }),
-      { status: 2 },
-      `render accepted extraction output flag ${flag}`,
+      () => runCli(cli, args, { encoding: "utf8", stdio: "pipe" }),
+      { status: 2, stdout: "" },
+      `accepted incompatible output options: ${args.slice(2).join(" ")}`,
     );
   }
 
