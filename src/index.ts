@@ -40,6 +40,10 @@ export function encodePng(
 export function encodePng(
   rgba: Uint8Array,
   options: EncodePngOptions,
+): Promise<Uint8Array> | Uint8Array;
+export function encodePng(
+  rgba: Uint8Array,
+  options: EncodePngOptions,
 ): Promise<Uint8Array> | Uint8Array {
   if (options.compress === false) {
     return encodePngRgba(options.width, options.height, rgba);

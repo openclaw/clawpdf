@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow `encodePng` to accept a runtime compression setting in TypeScript while preserving the return types of literal options.
+
 - Keep wrapped option descriptions inside their list items on the documentation site.
 
 - Count unique CLI page selections toward `--max-pages` when ranges overlap.
