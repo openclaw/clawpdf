@@ -260,14 +260,17 @@ function parseArgs(argv: string[]): ParsedArgs {
   if (parsed.help || parsed.version) {
     return parsed;
   }
-  if (parsed.json && parsed.plain) {
-    throw new CliError("Use at most one of --json or --plain", 2);
-  }
-  if (parsed.command === "render" && parsed.outputDir !== undefined) {
-    throw new CliError("Use -o, --output <file> to save a rendered PNG. --output-dir is for extraction", 2);
+  if (parsed.output === "" || parsed.outputDir === "") {
+    throw new CliError("Output destinations require a nonempty path", 2);
   }
   if (parsed.command === "extract" && parsed.output !== undefined) {
-    throw new CliError("Use --output-dir <dir> to save extracted images. -o, --output is for render", 2);
+    throw new CliError("Use shell redirection to save extracted text or JSON. --output applies to render.", 2);
+  }
+  if (parsed.command === "render" && parsed.outputDir !== undefined) {
+    throw new CliError("Use --output <file> to save a rendered page. --output-dir applies to extract.", 2);
+  }
+  if (parsed.json && parsed.plain) {
+    throw new CliError("Use at most one of --json or --plain", 2);
   }
   if (parsed.command === "render" && (parsed.json || parsed.plain)) {
     throw new CliError("render outputs PNG images. Use extract for --json or --plain", 2);

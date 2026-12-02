@@ -120,16 +120,21 @@ try {
 
   const png = runCli(cli, ["render", pdfPath, "--page", "1"]);
   assert(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "render output is not a PNG");
+  const renderedPage = join(temp, "rendered.png");
+  assert.equal(runCli(cli, ["render", pdfPath, "--page", "1", "-o", renderedPage]).length, 0);
+  assert.deepEqual(readFileSync(renderedPage), png);
   for (const args of [
+    [pdfPath, "-o", renderedPage],
+    ["render", pdfPath, "--page", "1", "--outdir", imageDir],
+    ["render", pdfPath, "--page", "1", "--output", ""],
+    ["extract", pdfPath, "--output-dir", ""],
     ["render", pdfPath, "--page", "1", "--json"],
     ["render", pdfPath, "--page", "1", "--plain"],
-    ["render", pdfPath, "--page", "1", "--output-dir", imageDir],
-    ["extract", pdfPath, "-o", join(temp, "ignored.png")],
   ]) {
     assert.throws(
-      () => runCli(cli, args, { encoding: "utf8", stdio: "pipe" }),
+      () => runCli(cli, args, { stdio: "pipe", encoding: "utf8" }),
       { status: 2, stdout: "" },
-      `accepted incompatible output options: ${args.slice(2).join(" ")}`,
+      `invalid output options: ${args.slice(1).join(" ")}`,
     );
   }
 
@@ -191,14 +196,8 @@ async function testRemoteFailureCleanup(installedPackage, cli) {
   try {
     for (const path of ["/library", "/cli-extract", "/cli-render"]) {
       if (path === "/library") {
-        let failure;
-        try {
-          const pdf = await openPdf(`${base}${path}`);
-          pdf.destroy();
-        } catch (error) {
-          failure = error;
-        }
-        assert(failure instanceof PdfFormatError && failure.message.includes("503"), "HTTP error lost its format error/status");
+        await assert.rejects(openPdf(`${base}${path}`).then((pdf) => pdf.destroy()),
+          (error) => error instanceof PdfFormatError && error.message.includes("503"));
       } else {
         const args = path === "/cli-render" ? ["render", "--page", "1"] : ["extract"];
         assert(await main([...args, `${base}${path}`]) === 3, "CLI HTTP error lost its input-error exit code");
@@ -260,15 +259,8 @@ async function testRemoteInputs(installedPackage, cli) {
         pdf.destroy();
       }
     }
-    let budgetError;
-    try {
-      const pdf = await openPdf(`${url}/large`, { fetchMaxBytes: 100_000_000 });
-      pdf.destroy();
-    } catch (error) {
-      budgetError = error;
-    }
-    assert(budgetError instanceof PdfBudgetError && budgetError.limit === "fetchMaxBytes",
-      "explicit library budget did not reject a PDF over 100 MB");
+    await assert.rejects(openPdf(`${url}/large`, { fetchMaxBytes: 100_000_000 }).then((pdf) => pdf.destroy()),
+      (error) => error instanceof PdfBudgetError && error.limit === "fetchMaxBytes");
     for (const invalid of ["-1", "1.5", "Infinity", "9007199254740992", "nope"]) {
       const result = await run([`${url}/ok`, "--fetch-max-bytes", invalid]);
       assert(result.code === 2, "invalid HTTP budget did not return usage error");
@@ -296,13 +288,7 @@ async function testRemoteInputs(installedPackage, cli) {
     }
     for (const path of ["/declared", "/declared-unsafe", "/chunked"]) {
       closed.delete(path);
-      try {
-        const pdf = await openPdf(`${url}${path}`, { fetchMaxBytes: 32 });
-        pdf.destroy();
-        throw new Error("oversize HTTP body was accepted");
-      } catch (error) {
-        assert(error instanceof PdfBudgetError, "oversize HTTP body lost its typed budget error");
-      }
+      await assert.rejects(openPdf(`${url}${path}`, { fetchMaxBytes: 32 }).then((pdf) => pdf.destroy()), PdfBudgetError);
       await waitForClose(path);
     }
     const result = await extractPdf(`${url}/ok`, { fetchMaxBytes: bytes.length });

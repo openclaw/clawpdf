@@ -20,6 +20,7 @@ cat report.pdf | clawpdf -
 
 The default command is shorthand for `clawpdf extract` and prints extracted text
 to stdout. Diagnostics and errors go to stderr.
+To save the text, redirect stdout with `clawpdf report.pdf > report.txt`.
 
 ## JSON Output
 
@@ -56,6 +57,7 @@ clawpdf render report.pdf --page 1 --inline auto
 ```
 
 Rendering writes PNG bytes to stdout unless `-o, --output` is provided.
+Give `--output` a file path. Use `extract --output-dir` to save multiple page images.
 Use `extract` for `--json` or `--plain` output.
 Use `--inline auto|kitty|iterm|none` to render the page in supported terminals
 instead of writing binary PNG bytes to stdout.
@@ -70,7 +72,7 @@ instead of writing binary PNG bytes to stdout.
 - `--forms` and `--no-forms` control form rendering.
 - `--password <value>` or `--password-file <path>` opens encrypted PDFs.
 - `--fetch-max-bytes <n>` opts into an HTTP(S) response-body budget for extraction and rendering (default: `0`, unlimited). Use a positive safe integer to limit downloads, or `0` to disable the cap. Local files and stdin are unaffected.
-- `extract --output-dir <dir>` writes extracted fallback images as `page-N.png`. To save one rendered page, use `render -o <file>`.
+- `--output-dir <dir>` writes extracted fallback images as `page-N.png`.
 - `--inline auto|kitty|iterm|none` renders extracted or rendered PNGs inline in supported terminals. It is not supported with `--json`.
 - `-q, --quiet` suppresses the message when the terminal cannot display inline images. Errors still go to stderr.
 

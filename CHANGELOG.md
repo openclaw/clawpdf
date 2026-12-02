@@ -2,12 +2,11 @@
 
 ## Unreleased
 
-- Reject output destinations intended for the other CLI command before processing the PDF.
-
 - Keep wrapped option descriptions inside their list items on the documentation site.
 
 - Count unique CLI page selections toward `--max-pages` when ranges overlap.
 - Reject `--json` and `--plain` on the render command before writing PNG bytes.
+- Report a usage error for an empty output path or an output destination that belongs to the other CLI command.
 - Honor `--quiet` when an extraction or render cannot display inline images in the terminal.
 
 - Direct page rendering now respects exact pixel budgets at integral output sizes, including Letter pages at 150 DPI.
