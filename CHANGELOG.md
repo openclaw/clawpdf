@@ -5,6 +5,7 @@
 - Keep wrapped option descriptions inside their list items on the documentation site.
 
 - Count unique CLI page selections toward `--max-pages` when ranges overlap.
+- Reject the extraction-only `--max-dimension` option before reading render input or a password file.
 - Reject `--json` and `--plain` on the render command before writing PNG bytes.
 - Report a usage error for an empty output path or an output destination that belongs to the other CLI command.
 - Honor `--quiet` when an extraction or render cannot display inline images in the terminal.

@@ -300,6 +300,9 @@ function parseArgs(argv: string[]): ParsedArgs {
       parsed.maxPages = pageLimit;
     }
   }
+  if (parsed.command === "render" && parsed.maxDimension !== undefined) {
+    throw new CliError("--max-dimension is only supported for extraction image fallback", 2);
+  }
   return parsed;
 }
 
@@ -487,9 +490,6 @@ async function runRender(input: string | Uint8Array, parsed: ParsedArgs, passwor
     openOptions.password = password;
   }
   if (parsed.fetchMaxBytes !== undefined) openOptions.fetchMaxBytes = parsed.fetchMaxBytes;
-  if (parsed.maxDimension !== undefined) {
-    throw new CliError("--max-dimension is only supported for extraction image fallback", 2);
-  }
   const engineOptions: { maxRenderPixels?: number } = {};
   if (parsed.maxPixels !== undefined) {
     engineOptions.maxRenderPixels = parsed.maxPixels;
