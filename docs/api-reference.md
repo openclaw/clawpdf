@@ -173,7 +173,8 @@ encodePng(rgba, { width, height, compress });
 ```
 
 `compress` defaults to `true` and returns `Promise<Uint8Array>`. With
-`compress: false`, the encoder returns `Uint8Array` synchronously.
+`compress: false`, the encoder returns `Uint8Array` synchronously. When `compress` is a runtime boolean,
+use `await encodePng(rgba, options)` to get the bytes in either case.
 
 ## Adapters
 

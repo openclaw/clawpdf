@@ -42,10 +42,16 @@ try {
   writeFileSync(
     consumerSource,
     [
-      'import { createEngine, openPdf, type PdfEngine } from "clawpdf";',
+      'import { createEngine, encodePng, openPdf, type EncodePngOptions, type PdfEngine } from "clawpdf";',
       "",
       "export async function loadEngine(): Promise<PdfEngine> {",
       "  return createEngine();",
+      "}",
+      "",
+      "export function encode(rgba: Uint8Array, options: EncodePngOptions) {",
+      "  const stored: Uint8Array = encodePng(rgba, { ...options, compress: false });",
+      "  const compressed: Promise<Uint8Array> = encodePng(rgba, { width: options.width, height: options.height });",
+      "  return { stored, compressed, selected: encodePng(rgba, options) };",
       "}",
       "",
       "export function loadRemote(url: URL, signal: AbortSignal) {",
