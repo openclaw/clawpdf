@@ -2,23 +2,23 @@
 
 ## Unreleased
 
+## 0.3.4 - 2026-12-05
+
+**Highlights:** More accurate PDF rendering and timestamps, stricter CLI validation, and security-patched CI runtimes.
+
+- Direct page rendering now respects exact pixel budgets at integral output sizes, including Letter pages at 150 DPI.
+- Restore creation and modification timestamps for PDFs with `Z00'00'` or `Z00'00` UTC suffixes, including macOS Preview exports. Thanks @brianmcguire and @trackoor. (#33, #34)
 - Allow `encodePng` to accept a runtime compression setting in TypeScript while preserving the return types of literal options.
-
-- Keep wrapped option descriptions inside their list items on the documentation site.
-
 - Count unique CLI page selections toward `--max-pages` when ranges overlap.
 - Reject the extraction-only `--max-dimension` option before reading render input or a password file.
 - Reject `--json` and `--plain` on the render command before writing PNG bytes.
 - Report a usage error for an empty output path or an output destination that belongs to the other CLI command.
 - Honor `--quiet` when an extraction or render cannot display inline images in the terminal.
-
-- Direct page rendering now respects exact pixel budgets at integral output sizes, including Letter pages at 150 DPI.
-
-- Restore creation and modification timestamps for PDFs with `Z00'00'` or `Z00'00` UTC suffixes, including macOS Preview exports. Thanks @brianmcguire and @trackoor. (#33, #34)
+- Keep wrapped option descriptions inside their list items on the documentation site.
 - Refresh compatible test tooling, align Node typings with the Node.js 22 runtime minimum, and add a validation-only release dry run.
-
 - Fixed false image truncation reports caused by floating-point rounding at exact pixel sizes, including Letter pages at 150 DPI. Thanks @SebTardif.
 - Updated development dependencies and pnpm within their current major versions, retaining the 48-hour release cooldown and Node.js 22 runtime minimum.
+- Run CI and release validation on Node.js versions that reject compromised certificate-authority keys.
 
 ## 0.3.3 - 2026-10-01
 
