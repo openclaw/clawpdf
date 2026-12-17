@@ -37,6 +37,9 @@ try {
     "packed package is missing the PDFium declaration",
   );
 
+  const installedFiles = readdirSync(join(installedPackage, "dist"), { recursive: true });
+  assert(!installedFiles.some((file) => file.endsWith(".map")), "packed package includes source maps");
+
   const consumerSource = join(appDir, "consumer.ts");
   const consumerConfig = join(appDir, "tsconfig.json");
   writeFileSync(
