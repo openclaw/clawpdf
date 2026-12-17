@@ -31,7 +31,9 @@
     "clawpdf": "dist/cli.js"
   },
   "files": [
-    "dist",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/vendor/pdfium.esm.wasm",
     "CHANGELOG.md",
     "LICENSE",
     "README.md",

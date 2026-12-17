@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Omit declaration maps that point to unpublished TypeScript sources. Keep the CLI, browser and adapter types and the bundled PDFium runtime.
+
 ## 0.3.4 - 2026-12-05
 
 **Highlights:** More accurate PDF rendering and timestamps, stricter CLI validation, and security-patched CI runtimes.

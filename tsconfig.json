@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "declaration": true,
-    "declarationMap": true,
     "exactOptionalPropertyTypes": true,
     "lib": ["ES2022", "DOM", "ESNext.Disposable"],
     "module": "NodeNext",
