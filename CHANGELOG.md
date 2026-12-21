@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+## 0.3.5 - 2026-12-21
+
+**Highlights:** Fallback PNGs keep their full size when rounded dimensions fit the budget. The npm package drops broken declaration maps, and CI uses security-patched Node.js runtimes.
+
 - Keep the full fallback PNG size and report no truncation when fractional dimensions round up within the image budget.
 - Omit declaration maps that point to unpublished TypeScript sources. Keep the CLI, browser and adapter types and the bundled PDFium runtime.
+- Update Node.js in CI, including the Node 26 security fix for CVE-2026-143945, and use the project's pnpm version across build and release checks.
+
+Thanks to @vincentkoc for the package fix (#63) and @joshavant for the Node 26 update (#64).
 
 ## 0.3.4 - 2026-12-05
 
