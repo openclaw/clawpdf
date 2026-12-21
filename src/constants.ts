@@ -1,6 +1,9 @@
 export const PDFIUM_RELEASE = "7902";
 export const PDFIUM_WASM_SHA256 = "f3fe52ae7f150e912a8379ec4478cac9c11b4135dc56fdc039b0ff885f1c0981";
 
+export const defaultMaxPages = 20;
+export const defaultMaxTextChars = 200_000;
+
 export const PdfErrorCode = {
   Unknown: 1,
   File: 2,

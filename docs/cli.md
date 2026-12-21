@@ -66,9 +66,9 @@ instead of writing binary PNG bytes to stdout.
 
 - `--mode auto|text|images|both` selects extraction behavior.
 - `--pages 1,3-5` selects one-based pages for extraction in first-seen order. Repeated pages count once toward `--max-pages`.
-- `--max-pages`, `--max-text-chars`, and `--min-text-chars` set extraction limits. The CLI caps extraction at 20 pages unless `--max-pages` is set, and rejects page lists above 100,000 pages.
+- `--max-pages`, `--max-text-chars`, and `--min-text-chars` set extraction limits. The CLI caps extraction at 20 pages unless `--max-pages` is set, and rejects `--max-pages` above 100,000. It stops expanding ranges at the selected limit.
 - `--dpi` or `--scale` controls image size.
-- `--max-pixels` and `--max-dimension` bound fallback image output.
+- `--max-pixels` limits the total pixels for fallback images or the size of a single render. Only extraction accepts `--max-dimension`.
 - `--forms` and `--no-forms` control form rendering.
 - `--password <value>` or `--password-file <path>` opens encrypted PDFs.
 - `--fetch-max-bytes <n>` opts into an HTTP(S) response-body budget for extraction and rendering (default: `0`, unlimited). Use a positive safe integer to limit downloads, or `0` to disable the cap. Local files and stdin are unaffected.

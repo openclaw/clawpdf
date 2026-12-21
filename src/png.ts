@@ -17,24 +17,28 @@ export function pngSize(data: Uint8Array): { width: number; height: number } | n
 }
 
 export function encodePngRgba(width: number, height: number, rgba: Uint8Array): Uint8Array {
-  validatePngInput(width, height, rgba);
-
   return encodePng(width, height, zlibStore(unfilteredRows(width, height, rgba)));
 }
 
 export async function encodePngRgbaCompressed(width: number, height: number, rgba: Uint8Array): Promise<Uint8Array> {
-  validatePngInput(width, height, rgba);
-
   return encodePng(width, height, await deflate(unfilteredRows(width, height, rgba)));
 }
 
-function validatePngInput(width: number, height: number, rgba: Uint8Array): void {
+function unfilteredRows(width: number, height: number, rgba: Uint8Array): Uint8Array<ArrayBuffer> {
   if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new PdfFormatError("PNG dimensions must be positive integers");
   }
   if (rgba.byteLength !== width * height * 4) {
     throw new PdfFormatError(`RGBA buffer has ${rgba.byteLength} bytes; expected ${width * height * 4}`);
   }
+  const stride = width * 4;
+  const raw = new Uint8Array((stride + 1) * height);
+  for (let row = 0; row < height; row += 1) {
+    const rawOffset = row * (stride + 1);
+    raw[rawOffset] = 0;
+    raw.set(rgba.subarray(row * stride, (row + 1) * stride), rawOffset + 1);
+  }
+  return raw;
 }
 
 function encodePng(width: number, height: number, idat: Uint8Array): Uint8Array {
@@ -44,17 +48,6 @@ function encodePng(width: number, height: number, idat: Uint8Array): Uint8Array 
     chunk("IDAT", idat),
     chunk("IEND", new Uint8Array()),
   ]);
-}
-
-function unfilteredRows(width: number, height: number, rgba: Uint8Array): Uint8Array {
-  const stride = width * 4;
-  const raw = new Uint8Array((stride + 1) * height);
-  for (let row = 0; row < height; row += 1) {
-    const rawOffset = row * (stride + 1);
-    raw[rawOffset] = 0;
-    raw.set(rgba.subarray(row * stride, (row + 1) * stride), rawOffset + 1);
-  }
-  return raw;
 }
 
 function ihdr(width: number, height: number): Uint8Array {
@@ -86,19 +79,19 @@ function zlibStore(input: Uint8Array): Uint8Array {
   return concatBytes(blocks);
 }
 
-async function deflate(input: Uint8Array): Promise<Uint8Array> {
+async function deflate(input: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   if (isNode()) {
     const { deflateSync } = await import("node:zlib");
     return new Uint8Array(deflateSync(input));
   }
   if (typeof CompressionStream === "function") {
-    const source = new ReadableStream<Uint8Array>({
+    const source = new ReadableStream<Uint8Array<ArrayBuffer>>({
       start(controller) {
         controller.enqueue(input);
         controller.close();
       },
     });
-    const compressor = new CompressionStream("deflate") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>;
+    const compressor = new CompressionStream("deflate");
     const stream = source.pipeThrough(compressor);
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }

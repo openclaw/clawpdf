@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { defaultMaxPages } from "./constants.js";
 import { realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   type ExtractMode,
@@ -32,24 +33,14 @@ type ParsedArgs = {
   verbose: boolean;
   help: boolean;
   version: boolean;
-  password?: string;
   passwordFile?: string;
-  fetchMaxBytes?: number;
-  mode?: ExtractMode;
-  pages?: number[];
+  open: OpenPdfOptions;
+  extract: ExtractOptions;
+  image: NonNullable<ExtractOptions["image"]>;
   page?: number;
-  maxPages?: number;
-  maxTextChars?: number;
-  minTextChars?: number;
-  dpi?: number;
-  scale?: number;
-  maxPixels?: number;
-  maxDimension?: number;
-  forms?: boolean;
   inline?: InlineImageMode;
 };
 
-const defaultCliMaxPages = 20;
 const maxExplicitPageList = 100_000;
 
 class CliError extends Error {
@@ -106,9 +97,8 @@ Render flags:
 `;
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
-  let parsed: ParsedArgs;
   try {
-    parsed = parseArgs(argv);
+    const parsed = parseArgs(argv);
     if (parsed.help) {
       process.stdout.write(helpText);
       return 0;
@@ -119,11 +109,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     }
 
     const input = await readInput(parsed);
-    const password = await readPassword(parsed);
+    if (parsed.passwordFile !== undefined) {
+      parsed.open.password = (await readFile(parsed.passwordFile, "utf8")).replace(/\r?\n$/, "");
+    }
     if (parsed.command === "render") {
-      await runRender(input, parsed, password);
+      await runRender(input, parsed);
     } else {
-      await runExtract(input, parsed, password);
+      await runExtract(input, parsed);
     }
     return 0;
   } catch (error) {
@@ -138,6 +130,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 function parseArgs(argv: string[]): ParsedArgs {
   const parsed: ParsedArgs = {
     command: "extract",
+    open: {},
+    extract: { mode: "text" },
+    image: {},
     json: false,
     plain: false,
     quiet: false,
@@ -185,7 +180,7 @@ function parseArgs(argv: string[]): ParsedArgs {
       case "--no-color":
         break;
       case "--password":
-        parsed.password = nextValue(args, ++index, arg);
+        parsed.open.password = nextValue(args, ++index, arg);
         break;
       case "--password-file":
         parsed.passwordFile = nextValue(args, ++index, arg);
@@ -195,11 +190,11 @@ function parseArgs(argv: string[]): ParsedArgs {
         if (!Number.isSafeInteger(value) || value < 0) {
           throw new CliError("fetch-max-bytes must be a non-negative safe integer", 2);
         }
-        parsed.fetchMaxBytes = value;
+        parsed.open.fetchMaxBytes = value;
         break;
       }
       case "--mode":
-        parsed.mode = parseMode(nextValue(args, ++index, arg));
+        parsed.extract.mode = parseMode(nextValue(args, ++index, arg));
         break;
       case "--pages":
         pagesValue = nextValue(args, ++index, arg);
@@ -208,31 +203,31 @@ function parseArgs(argv: string[]): ParsedArgs {
         parsed.page = parsePositiveInteger("page", nextValue(args, ++index, arg));
         break;
       case "--max-pages":
-        parsed.maxPages = parsePositiveInteger("max-pages", nextValue(args, ++index, arg));
+        parsed.extract.maxPages = parsePositiveInteger("max-pages", nextValue(args, ++index, arg));
         break;
       case "--max-text-chars":
-        parsed.maxTextChars = parsePositiveInteger("max-text-chars", nextValue(args, ++index, arg));
+        parsed.extract.maxTextChars = parsePositiveInteger("max-text-chars", nextValue(args, ++index, arg));
         break;
       case "--min-text-chars":
-        parsed.minTextChars = parsePositiveInteger("min-text-chars", nextValue(args, ++index, arg));
+        parsed.extract.minTextChars = parsePositiveInteger("min-text-chars", nextValue(args, ++index, arg));
         break;
       case "--dpi":
-        parsed.dpi = parsePositiveNumber("dpi", nextValue(args, ++index, arg));
+        parsed.image.dpi = parsePositiveNumber("dpi", nextValue(args, ++index, arg));
         break;
       case "--scale":
-        parsed.scale = parsePositiveNumber("scale", nextValue(args, ++index, arg));
+        parsed.image.scale = parsePositiveNumber("scale", nextValue(args, ++index, arg));
         break;
       case "--max-pixels":
-        parsed.maxPixels = parsePositiveInteger("max-pixels", nextValue(args, ++index, arg));
+        parsed.image.maxPixels = parsePositiveInteger("max-pixels", nextValue(args, ++index, arg));
         break;
       case "--max-dimension":
-        parsed.maxDimension = parsePositiveInteger("max-dimension", nextValue(args, ++index, arg));
+        parsed.image.maxDimension = parsePositiveInteger("max-dimension", nextValue(args, ++index, arg));
         break;
       case "--forms":
-        parsed.forms = true;
+        parsed.image.forms = true;
         break;
       case "--no-forms":
-        parsed.forms = false;
+        parsed.image.forms = false;
         break;
       case "--inline":
         parsed.inline = parseInlineMode(nextValue(args, ++index, arg));
@@ -284,23 +279,19 @@ function parseArgs(argv: string[]): ParsedArgs {
   if (parsed.command === "render" && parsed.page === undefined) {
     throw new CliError("render requires --page <n>", 2);
   }
-  if (parsed.maxPages !== undefined && parsed.maxPages > maxExplicitPageList) {
+  if (parsed.extract.maxPages !== undefined && parsed.extract.maxPages > maxExplicitPageList) {
     throw new CliError(`--max-pages cannot exceed ${maxExplicitPageList}`, 2);
   }
-  if (parsed.dpi !== undefined && parsed.scale !== undefined) {
+  if (parsed.image.dpi !== undefined && parsed.image.scale !== undefined) {
     throw new CliError("Use at most one of --dpi or --scale", 2);
   }
-  if (parsed.password !== undefined && parsed.passwordFile !== undefined) {
+  if (parsed.open.password !== undefined && parsed.passwordFile !== undefined) {
     throw new CliError("Use at most one of --password or --password-file", 2);
   }
   if (pagesValue !== undefined) {
-    const pageLimit = parsed.maxPages ?? defaultCliMaxPages;
-    parsed.pages = parsePages(pagesValue, pageLimit);
-    if (parsed.maxPages === undefined) {
-      parsed.maxPages = pageLimit;
-    }
+    parsed.extract.pages = parsePages(pagesValue, parsed.extract.maxPages ?? defaultMaxPages);
   }
-  if (parsed.command === "render" && parsed.maxDimension !== undefined) {
+  if (parsed.command === "render" && parsed.image.maxDimension !== undefined) {
     throw new CliError("--max-dimension is only supported for extraction image fallback", 2);
   }
   return parsed;
@@ -381,10 +372,6 @@ async function readInput(parsed: ParsedArgs): Promise<string | Uint8Array> {
   if (process.stdin.isTTY) {
     throw new CliError("Missing input file. Pass <file>, -, or pipe PDF bytes on stdin.", 2);
   }
-  return readStdin();
-}
-
-async function readStdin(): Promise<Uint8Array> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -392,28 +379,8 @@ async function readStdin(): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
-async function readPassword(parsed: ParsedArgs): Promise<string | undefined> {
-  if (parsed.password !== undefined) {
-    return parsed.password;
-  }
-  if (parsed.passwordFile !== undefined) {
-    return (await readFile(parsed.passwordFile, "utf8")).replace(/\r?\n$/, "");
-  }
-  return undefined;
-}
-
-async function runExtract(input: string | Uint8Array, parsed: ParsedArgs, password: string | undefined): Promise<void> {
-  const options: ExtractOptions = { mode: parsed.mode ?? "text" };
-  if (password !== undefined) options.password = password;
-  if (parsed.fetchMaxBytes !== undefined) options.fetchMaxBytes = parsed.fetchMaxBytes;
-  if (parsed.pages !== undefined) options.pages = parsed.pages;
-  if (parsed.maxPages !== undefined) options.maxPages = parsed.maxPages;
-  if (parsed.maxTextChars !== undefined) options.maxTextChars = parsed.maxTextChars;
-  if (parsed.minTextChars !== undefined) options.minTextChars = parsed.minTextChars;
-  const image = extractionImageOptions(parsed);
-  if (image) options.image = image;
-
-  const result = await extractPdf(input, options);
+async function runExtract(input: string | Uint8Array, parsed: ParsedArgs): Promise<void> {
+  const result = await extractPdf(input, { ...parsed.open, ...parsed.extract, image: parsed.image });
   if (parsed.outputDir) {
     await writeImages(parsed.outputDir, result);
   }
@@ -429,16 +396,6 @@ async function runExtract(input: string | Uint8Array, parsed: ParsedArgs, passwo
   if (result.text && !result.text.endsWith("\n")) {
     process.stdout.write("\n");
   }
-}
-
-function extractionImageOptions(parsed: ParsedArgs): NonNullable<ExtractOptions["image"]> | undefined {
-  const image: NonNullable<ExtractOptions["image"]> = {};
-  if (parsed.dpi !== undefined) image.dpi = parsed.dpi;
-  if (parsed.scale !== undefined) image.scale = parsed.scale;
-  if (parsed.maxPixels !== undefined) image.maxPixels = parsed.maxPixels;
-  if (parsed.maxDimension !== undefined) image.maxDimension = parsed.maxDimension;
-  if (parsed.forms !== undefined) image.forms = parsed.forms;
-  return Object.keys(image).length ? image : undefined;
 }
 
 async function writeImages(outputDir: string, result: ExtractResult): Promise<void> {
@@ -484,30 +441,23 @@ function writeInlinePages(
   }
 }
 
-async function runRender(input: string | Uint8Array, parsed: ParsedArgs, password: string | undefined): Promise<void> {
-  const openOptions: OpenPdfOptions = {};
-  if (password !== undefined) {
-    openOptions.password = password;
-  }
-  if (parsed.fetchMaxBytes !== undefined) openOptions.fetchMaxBytes = parsed.fetchMaxBytes;
-  const engineOptions: { maxRenderPixels?: number } = {};
-  if (parsed.maxPixels !== undefined) {
-    engineOptions.maxRenderPixels = parsed.maxPixels;
-  }
-  const engine = await createEngine(engineOptions);
+async function runRender(input: string | Uint8Array, parsed: ParsedArgs): Promise<void> {
+  const { maxPixels, dpi, scale, forms } = parsed.image;
+  const engine = await createEngine(maxPixels === undefined ? {} : { maxRenderPixels: maxPixels });
   try {
-    const pdf = await engine.open(input, openOptions);
+    const pdf = await engine.open(input, parsed.open);
     const renderOptions: RenderOptions = {};
-    if (parsed.dpi !== undefined) renderOptions.dpi = parsed.dpi;
-    if (parsed.scale !== undefined) renderOptions.scale = parsed.scale;
-    if (parsed.forms !== undefined) renderOptions.forms = parsed.forms;
-    const png = await pdf.page(parsed.page ?? 1).png(renderOptions);
+    if (dpi !== undefined) renderOptions.dpi = dpi;
+    if (scale !== undefined) renderOptions.scale = scale;
+    if (forms !== undefined) renderOptions.forms = forms;
+    const page = parsed.page ?? 1;
+    const png = await pdf.page(page).png(renderOptions);
     if (parsed.output) {
       await writeFile(parsed.output, png);
     }
     if (parsed.inline && parsed.inline !== "none") {
       const hint = parsed.output ? `Image saved to ${parsed.output}. ` : "";
-      writeInlinePages(parsed.inline, [{ page: parsed.page ?? 1, bytes: png }], hint, parsed.quiet);
+      writeInlinePages(parsed.inline, [{ page, bytes: png }], hint, parsed.quiet);
       return;
     }
     if (!parsed.output) {
@@ -519,8 +469,7 @@ async function runRender(input: string | Uint8Array, parsed: ParsedArgs, passwor
 }
 
 async function readPackageVersion(): Promise<string> {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const packageJson = JSON.parse(await readFile(join(here, "..", "package.json"), "utf8")) as { version?: string };
+  const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   return packageJson.version ?? "0.0.0";
 }
 

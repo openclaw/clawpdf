@@ -26,7 +26,7 @@ import {
 import { toDataUrls, toMessageContent } from "../src/adapters/index.js";
 import { type EngineImpl } from "../src/engine.js";
 
-describe("clawpdf 0.2 API", () => {
+describe("ClawPDF API", () => {
   it("opens a PDF and exposes one-based page APIs", async () => {
     const engine = await createEngine();
     try {
@@ -274,6 +274,17 @@ describe("clawpdf 0.2 API", () => {
     expect(result.truncated.images).toBe(truncated);
   });
 
+  it("keeps fractional pixels when the requested fallback size fits", async () => {
+    await using pdf = await openPdf(makeTextPdf("", { width: 100, height: 100 }));
+    const scale = 1.0000000001;
+    const { width, height } = pdf.page(1).render({ scale });
+    expect([width, height]).toEqual([101, 101]);
+    const result = await pdf.extract({ mode: "images", image: { scale, maxPixels: width * height } });
+    expect(result.truncated.images).toBe(false);
+    expect(result.images[0]).toMatchObject({ width, height });
+    expect(readPngDimensions(result.images[0]!.bytes)).toEqual({ width, height });
+  });
+
   it("supports extraction modes", async () => {
     const pdf = makeTextPdf("Short", { width: 100, height: 100 });
     const textOnly = await extractPdf(pdf, { mode: "text", minTextChars: 1000 });
@@ -458,6 +469,21 @@ describe("clawpdf 0.2 API", () => {
     expect(result.images.reduce((pixels, image) => pixels + image.width * image.height, 0)).toBe(700);
   });
 
+  it("starts a new Kitty transmission for each image after a continuation chunk", () => {
+    const stdout = fakeStdout();
+    const data = new Uint8Array(3073);
+    renderInlineImages({
+      mode: "kitty", env: {}, stdout,
+      images: [{ data, name: "one" }, { data, name: "two" }],
+    });
+    const chunks = [...stdout.output.matchAll(/\x1b_G([^;]+);([^\x1b]*)\x1b\\/g)];
+    expect(chunks.map(([, params]) => params)).toEqual([
+      "a=T,f=100,i=1,m=1,q=2,c=48,r=10,C=1", "m=0",
+      "a=T,f=100,i=2,m=1,q=2,c=48,r=10,C=1", "m=0",
+    ]);
+    expect(chunks.map(([, , bytes]) => bytes?.length)).toEqual([4096, 4, 4096, 4]);
+  });
+
   it("renders PNGs with inline terminal protocols", async () => {
     const png = await encodePng(new Uint8Array(8 * 8 * 4).fill(255), { width: 8, height: 8 });
     const kitty = fakeStdout();
@@ -494,7 +520,7 @@ describe("clawpdf 0.2 API", () => {
   });
 });
 
-function fakeStdout(isTTY = true): NodeJS.WritableStream & { output: string; columns: number; isTTY: boolean } {
+function fakeStdout(isTTY = true) {
   return {
     output: "",
     columns: 80,
@@ -503,7 +529,7 @@ function fakeStdout(isTTY = true): NodeJS.WritableStream & { output: string; col
       this.output += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
       return true;
     },
-  } as NodeJS.WritableStream & { output: string; columns: number; isTTY: boolean };
+  };
 }
 
 function readPngDimensions(bytes: Uint8Array): { width: number; height: number } {

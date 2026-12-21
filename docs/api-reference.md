@@ -14,6 +14,8 @@ export {
   extractPdf,
   openPdf,
   releaseExtractEngine,
+  renderInlineImages,
+  resolveInlineImageProtocol,
   PdfError,
   PdfPasswordError,
   PdfFormatError,

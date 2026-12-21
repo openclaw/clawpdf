@@ -1,8 +1,9 @@
+import { defaultMaxTextChars } from "./constants.js";
 import { type DocumentImpl } from "./document.js";
 import { type PdfEngine } from "./engine.js";
 import { type PdfInputOptions } from "./input.js";
 import { PdfFormatError } from "./errors.js";
-import { planImageRender, positiveFiniteNumber, positiveInteger } from "./render.js";
+import { planImageRender, positiveInteger, renderScale } from "./render.js";
 
 export type ExtractMode = "auto" | "text" | "images" | "both";
 
@@ -42,7 +43,6 @@ export type PdfImage = {
   mimeType: "image/png";
 };
 
-const defaultMaxTextChars = 200_000;
 const defaultMinTextChars = 200;
 const defaultImageMaxPixels = 4_000_000;
 const defaultImageMaxDimension = 10_000;
@@ -53,31 +53,23 @@ export async function extractDocument(document: DocumentImpl, options: ExtractOp
     throw new PdfFormatError(`Unsupported extraction mode: ${String(mode)}`);
   }
   const pages = document.effectivePageNumbers(options);
-  let text = "";
-  let textPages: number[] = [];
-  let textTruncated = false;
-
-  if (mode !== "images") {
-    const maxChars = positiveInteger("maxTextChars", options.maxTextChars ?? defaultMaxTextChars);
-    const extracted = document.extractText(pages, maxChars);
-    text = extracted.text;
-    textPages = extracted.pagesProcessed;
-    textTruncated = extracted.truncated;
-  }
+  const extracted = mode === "images"
+    ? { text: "", pagesProcessed: [], truncated: false }
+    : document.extractText(pages, positiveInteger("maxTextChars", options.maxTextChars ?? defaultMaxTextChars));
 
   const shouldRenderImages = mode === "images"
     || mode === "both"
-    || (mode === "auto" && text.trim().length < positiveInteger("minTextChars", options.minTextChars ?? defaultMinTextChars));
+    || (mode === "auto" && extracted.text.trim().length < positiveInteger("minTextChars", options.minTextChars ?? defaultMinTextChars));
 
   const rendered = shouldRenderImages ? await renderImages(document, pages, options.image ?? {}) : { images: [], truncated: false };
   const imagePages = rendered.images.map((image) => image.page);
-  const pagesProcessed = [...new Set([...textPages, ...imagePages])];
+  const pagesProcessed = [...new Set([...extracted.pagesProcessed, ...imagePages])];
   return {
-    text,
+    text: extracted.text,
     images: rendered.images,
     pagesProcessed,
     truncated: {
-      text: textTruncated,
+      text: extracted.truncated,
       images: rendered.truncated,
     },
   };
@@ -96,9 +88,7 @@ async function renderImages(
   if (image.dpi !== undefined && image.scale !== undefined) {
     throw new PdfFormatError("image sizing expects at most one of dpi or scale");
   }
-  const requestedScale = image.scale !== undefined
-    ? positiveFiniteNumber("scale", image.scale)
-    : positiveFiniteNumber("dpi", image.dpi ?? 96) / 72;
+  const requestedScale = renderScale(image);
   const images: PdfImage[] = [];
   let remainingPixels = maxPixels;
   let truncated = false;
@@ -106,13 +96,8 @@ async function renderImages(
   for (const pageNumber of pages) {
     const page = document.page(pageNumber);
     const plan = planImageRender(page.width, page.height, requestedScale, remainingPixels, maxDimension);
-    if (!plan) {
-      truncated = true;
-      break;
-    }
-    if (plan.capped) {
-      truncated = true;
-    }
+    if (!plan) return { images, truncated: true };
+    truncated ||= plan.capped;
     const bytes = await page.png({
       scale: plan.scale,
       forms: image.forms ?? true,
@@ -127,8 +112,5 @@ async function renderImages(
     remainingPixels -= plan.width * plan.height;
   }
 
-  if (images.length < pages.length) {
-    truncated = true;
-  }
   return { images, truncated };
 }

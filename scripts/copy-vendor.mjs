@@ -7,6 +7,6 @@ const source = path.join(root, "src", "vendor");
 const target = path.join(root, "dist", "vendor");
 
 await fs.mkdir(target, { recursive: true });
-await fs.copyFile(path.join(source, "pdfium.esm.d.ts"), path.join(target, "pdfium.esm.d.ts"));
-await fs.copyFile(path.join(source, "pdfium.esm.js"), path.join(target, "pdfium.esm.js"));
-await fs.copyFile(path.join(source, "pdfium.esm.wasm"), path.join(target, "pdfium.esm.wasm"));
+for (const filename of ["pdfium.esm.d.ts", "pdfium.esm.js", "pdfium.esm.wasm"]) {
+  await fs.copyFile(path.join(source, filename), path.join(target, filename));
+}

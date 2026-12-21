@@ -38,7 +38,9 @@ async function download(url, destination) {
   try {
     await fs.access(destination);
     return;
-  } catch {}
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`download failed: ${response.status} ${response.statusText}`);

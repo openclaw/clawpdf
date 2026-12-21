@@ -1,4 +1,4 @@
-import { BitmapFormat, RenderFlag } from "./constants.js";
+import { BitmapFormat, RenderFlag, defaultMaxPages, defaultMaxTextChars } from "./constants.js";
 import { type EngineImpl } from "./engine.js";
 import {
   PdfDestroyedError,
@@ -9,7 +9,7 @@ import { type ExtractOptions, type ExtractResult, extractDocument } from "./extr
 import { PageImpl, type PdfPage } from "./page.js";
 import { type RenderOptions, nonNegativeInteger, positiveInteger, resolveRenderSize } from "./render.js";
 
-export type DocumentDestroyHook = () => void;
+const formFillInfoBytes = 1024;
 
 export type PdfMetadata = {
   title?: string;
@@ -38,15 +38,13 @@ export type TextOptions = {
   maxChars?: number;
 };
 
-export type TextExtraction = {
+type TextExtraction = {
   text: string;
   pagesProcessed: number[];
   truncated: boolean;
 };
 
 const textDecoder = new TextDecoder("utf-16le");
-const defaultMaxPages = 20;
-const defaultMaxTextChars = 200_000;
 
 export class DocumentImpl implements PdfDocument {
   #destroyed = false;
@@ -59,7 +57,6 @@ export class DocumentImpl implements PdfDocument {
     readonly documentHandle: number,
     private readonly documentPtr: number,
     private readonly releaseDocument: () => void,
-    private readonly onDestroy?: DocumentDestroyHook,
   ) {}
 
   get pageCount(): number {
@@ -115,7 +112,6 @@ export class DocumentImpl implements PdfDocument {
     this.engine.module.wasmExports.free(this.documentPtr);
     this.#destroyed = true;
     this.releaseDocument();
-    this.onDestroy?.();
   }
 
   [Symbol.dispose](): void {
@@ -162,19 +158,17 @@ export class DocumentImpl implements PdfDocument {
   }
 
   effectivePageNumbers(options: Pick<TextOptions, "pages" | "maxPages"> = {}): number[] {
-    this.assertLive();
     const pageCount = this.pageCount;
+    const limit = options.maxPages === undefined
+      ? options.pages?.length ?? defaultMaxPages
+      : positiveInteger("maxPages", options.maxPages);
     if (options.pages) {
-      const limit = options.maxPages === undefined
-        ? options.pages.length
-        : positiveInteger("maxPages", options.maxPages);
       const selected = options.pages.slice(0, limit);
       for (const pageNumber of selected) {
-        this.checkPageNumber(pageNumber);
+        this.checkPageNumber(pageNumber, pageCount);
       }
       return selected;
     }
-    const limit = options.maxPages === undefined ? defaultMaxPages : positiveInteger("maxPages", options.maxPages);
     return Array.from({ length: Math.min(pageCount, limit) }, (_, index) => index + 1);
   }
 
@@ -267,14 +261,13 @@ export class DocumentImpl implements PdfDocument {
     }
   }
 
-  checkPageNumber(pageNumber: number): void {
-    this.assertLive();
-    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > this.pageCount) {
-      throw new PdfPageRangeError(pageNumber, this.pageCount);
+  private checkPageNumber(pageNumber: number, pageCount = this.pageCount): void {
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > pageCount) {
+      throw new PdfPageRangeError(pageNumber, pageCount);
     }
   }
 
-  assertLive(): void {
+  private assertLive(): void {
     if (this.#destroyed) {
       throw new PdfDestroyedError("PDF document has been destroyed");
     }
@@ -285,8 +278,8 @@ export class DocumentImpl implements PdfDocument {
       return this.#formHandle;
     }
     // PDFium reads the versioned FPDF_FORMFILLINFO struct by field offset.
-    this.#formPtr = this.engine.malloc(this.engine.formFillInfoBytes);
-    this.engine.module.HEAPU8.fill(0, this.#formPtr, this.#formPtr + this.engine.formFillInfoBytes);
+    this.#formPtr = this.engine.malloc(formFillInfoBytes);
+    this.engine.module.HEAPU8.fill(0, this.#formPtr, this.#formPtr + formFillInfoBytes);
     new DataView(this.engine.module.HEAPU8.buffer).setUint32(this.#formPtr, 2, true);
     this.#formHandle = this.engine.module._FPDFDOC_InitFormFillEnvironment(this.documentHandle, this.#formPtr);
     if (!this.#formHandle) {

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { makeTextPdf } from "../test/fixtures/text-pdf.mjs";
 import { passwordProtectedPdf } from "../test/fixtures/password-protected.mjs";
 
+const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), "clawpdf-package-e2e-"));
 const npmCli = findNpmCli();
@@ -125,10 +126,10 @@ try {
 
   const imageDir = join(temp, "images");
   runCli(cli, [pdfPath, "--mode", "images", "--output-dir", imageDir], { encoding: "utf8" });
-  assert(readFileSync(join(imageDir, "page-1.png")).subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "output-dir PNG is invalid");
+  assert(readFileSync(join(imageDir, "page-1.png")).subarray(0, 8).equals(pngSignature), "output-dir PNG is invalid");
 
   const png = runCli(cli, ["render", pdfPath, "--page", "1"]);
-  assert(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), "render output is not a PNG");
+  assert(png.subarray(0, 8).equals(pngSignature), "render output is not a PNG");
   const renderedPage = join(temp, "rendered.png");
   assert.equal(runCli(cli, ["render", pdfPath, "--page", "1", "-o", renderedPage]).length, 0);
   assert.deepEqual(readFileSync(renderedPage), png);
@@ -202,7 +203,6 @@ async function testRemoteFailureCleanup(installedPackage, cli) {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const failures = [];
   try {
     for (const path of ["/library", "/cli-extract", "/cli-render"]) {
       if (path === "/library") {
@@ -212,14 +212,8 @@ async function testRemoteFailureCleanup(installedPackage, cli) {
         const args = path === "/cli-render" ? ["render", "--page", "1"] : ["extract"];
         assert(await main([...args, `${base}${path}`]) === 3, "CLI HTTP error lost its input-error exit code");
       }
-      const deadline = Date.now() + 2_000;
-      while (!closed.has(path) && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      console.log(`HTTP 503 ${path}: response ${closed.has(path) ? "closed" : "still open"}`);
-      if (!closed.has(path)) failures.push(path);
+      await waitForClose(closed, path);
     }
-    assert(failures.length === 0, `HTTP error responses kept downloading: ${failures.join(", ")}`);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
@@ -282,7 +276,7 @@ async function testRemoteInputs(installedPackage, cli) {
         const result = await run([...command, `${url}/ok`, "--fetch-max-bytes", budget]);
         assert(result.code === 0, "CLI did not forward the HTTP budget override");
         assert(command[0] === "render"
-          ? result.stdout.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+          ? result.stdout.subarray(0, 8).equals(pngSignature)
           : result.stdout.includes("Remote package smoke"), "remote CLI output was invalid");
       }
       const declaredCap = await run([...command, `${url}/declared`, "--fetch-max-bytes", "100000000"]);
@@ -290,7 +284,7 @@ async function testRemoteInputs(installedPackage, cli) {
       const large = await run([...command, `${url}/large`]);
       assert(large.code === 0, "CLI capped a PDF over 100 MB by default");
       assert(command[0] === "render"
-        ? large.stdout.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        ? large.stdout.subarray(0, 8).equals(pngSignature)
         : large.stdout.includes("Large remote package smoke"), "large remote CLI output was invalid");
       const largeCapped = await run([...command, `${url}/large`, "--fetch-max-bytes", "100000000"]);
       assert(largeCapped.code === 5 && largeCapped.stderr.includes("fetch budget"),
@@ -299,7 +293,7 @@ async function testRemoteInputs(installedPackage, cli) {
     for (const path of ["/declared", "/declared-unsafe", "/chunked"]) {
       closed.delete(path);
       await assert.rejects(openPdf(`${url}${path}`, { fetchMaxBytes: 32 }).then((pdf) => pdf.destroy()), PdfBudgetError);
-      await waitForClose(path);
+      await waitForClose(closed, path);
     }
     const result = await extractPdf(`${url}/ok`, { fetchMaxBytes: bytes.length });
     assert(result.text.includes("Remote package smoke"), "packaged library HTTP extraction failed");
@@ -310,14 +304,14 @@ async function testRemoteInputs(installedPackage, cli) {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   }
+}
 
-  async function waitForClose(path) {
-    const deadline = Date.now() + 2_000;
-    while (!closed.has(path) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert(closed.has(path), `rejected response ${path} kept downloading`);
+async function waitForClose(closed, path) {
+  const deadline = Date.now() + 2_000;
+  while (!closed.has(path) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  assert(closed.has(path), `rejected response ${path} kept downloading`);
 }
 
 function runNpm(args, options = {}) {
