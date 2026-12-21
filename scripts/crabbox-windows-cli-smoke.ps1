@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$nodeVersion = "24.22.1"
+$nodeVersion = "24.24.0"
 $tempRoot = [System.IO.Path]::GetTempPath()
 $nodeDir = Join-Path $tempRoot "clawpdf-node"
 $nodeRoot = Join-Path $nodeDir "node-v$nodeVersion-win-x64"
@@ -29,7 +29,7 @@ function Invoke-Checked {
 
 Invoke-Checked "node" @("--version")
 Invoke-Checked $npmExe @("--version")
-Invoke-Checked $npmExe @("install", "--prefix", $pnpmPrefix, "pnpm@11.9.0")
+Invoke-Checked $npmExe @("install", "--prefix", $pnpmPrefix, (Get-Content -Raw package.json | ConvertFrom-Json).packageManager)
 
 Invoke-Checked $pnpmExe @("install", "--frozen-lockfile")
 Invoke-Checked $pnpmExe @("typecheck")
