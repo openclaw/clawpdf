@@ -5,16 +5,11 @@ description: Runtime dependency and npm package layout.
 
 # Package Shape
 
-ClawPDF is intentionally boring to install.
+ClawPDF has no runtime dependencies, native addons or postinstall scripts.
+The package includes the compiled JavaScript and declarations under `dist/`
+alongside the PDFium runtime, license and documentation.
 
-Runtime dependencies:
-
-- none
-- no native addons
-- no postinstall scripts
-- no canvas dependency
-
-Published files:
+Entry points and bundled assets include the following files.
 
 - `dist/cli.js`
 - `dist/cli.d.ts`

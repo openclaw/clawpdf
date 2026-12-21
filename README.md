@@ -1,4 +1,4 @@
-# clawpdf 🦞 — Pull the text and pixels out of PDFs
+# ClawPDF
 
 ![clawpdf banner](docs/assets/readme-banner.jpg)
 
@@ -78,17 +78,17 @@ Image results contain raw PNG bytes. The optional `clawpdf/adapters` export conv
 
 ## Reuse an engine
 
-`openPdf()` owns a private engine and suits one-off work. Servers should create one engine, reuse it across documents, and dispose it during shutdown:
+`openPdf()` owns a private engine and suits one-off work. For a batch, create one engine and reuse it across documents. This TypeScript example disposes each document at the end of its iteration and the engine when the batch finishes.
 
 ```ts
 import { createEngine } from "clawpdf";
 
-export async function inspect(pdfBytes: Uint8Array) {
+export async function inspect(files: Uint8Array[]) {
   await using engine = await createEngine();
-  await using pdf = await engine.open(pdfBytes);
-
-  console.log(pdf.metadata.title);
-  console.log(pdf.page(1).text());
+  for (const bytes of files) {
+    await using pdf = await engine.open(bytes);
+    console.log(pdf.metadata.title, pdf.page(1).text());
+  }
 }
 ```
 

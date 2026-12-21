@@ -27,7 +27,8 @@ To move to a newer `pdfium-lib` release, update:
 
 - `scripts/download-pdfium.mjs`
 - `src/constants.ts`
-- `README.md`
+- `THIRD_PARTY_NOTICES.md`
+- the release assertion in `test/index.test.ts`
 - this page
 
 ## License Notices

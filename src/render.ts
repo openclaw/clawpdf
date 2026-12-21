@@ -11,7 +11,7 @@ export type RenderOptions = (
   rotate?: 0 | 90 | 180 | 270;
 };
 
-export type ResolvedRenderSize = {
+type ResolvedRenderSize = {
   width: number;
   height: number;
   rotate: 0 | 1 | 2 | 3;
@@ -44,9 +44,7 @@ export function resolveRenderSize(
     const scale = height / positiveFiniteNumber("page height", baseHeight);
     width = requestedPixelSize(baseWidth, scale);
   } else {
-    const scale = options.scale !== undefined
-      ? positiveFiniteNumber("scale", options.scale)
-      : positiveFiniteNumber("dpi", options.dpi ?? 96) / 72;
+    const scale = renderScale(options);
     width = requestedPixelSize(baseWidth, scale);
     height = requestedPixelSize(baseHeight, scale);
   }
@@ -57,6 +55,12 @@ export function resolveRenderSize(
   }
 
   return { width, height, rotate };
+}
+
+export function renderScale({ scale, dpi }: { scale?: number; dpi?: number }): number {
+  return scale !== undefined
+    ? positiveFiniteNumber("scale", scale)
+    : positiveFiniteNumber("dpi", dpi ?? 96) / 72;
 }
 
 export function planImageRender(
@@ -71,9 +75,15 @@ export function planImageRender(
   }
   const dimensionLimit = positiveInteger("maxDimension", maxDimension);
   const pixelLimit = positiveInteger("maxPixels", remainingPixels);
+  const width = requestedPixelSize(pageWidth, requestedScale);
+  const height = requestedPixelSize(pageHeight, requestedScale);
+  if (width <= dimensionLimit && height <= dimensionLimit && width * height <= pixelLimit) {
+    return { scale: requestedScale, width, height, capped: false };
+  }
+
   const maxScale = Math.min(
     requestedScale,
-    Math.sqrt(pixelLimit / Math.max(1, pageWidth * pageHeight)),
+    Math.sqrt(pixelLimit / (pageWidth * pageHeight)),
     dimensionLimit / pageWidth,
     dimensionLimit / pageHeight,
   );
@@ -86,8 +96,8 @@ export function planImageRender(
   let high = maxScale;
   for (let i = 0; i < 32; i += 1) {
     const scale = (low + high) / 2;
-    const width = Math.max(1, Math.ceil(pageWidth * scale));
-    const height = Math.max(1, Math.ceil(pageHeight * scale));
+    const width = requestedPixelSize(pageWidth, scale);
+    const height = requestedPixelSize(pageHeight, scale);
     if (width <= dimensionLimit && height <= dimensionLimit && width * height <= pixelLimit) {
       best = { scale, width, height };
       low = scale;
@@ -95,11 +105,7 @@ export function planImageRender(
       high = scale;
     }
   }
-  return best ? {
-    ...best,
-    capped: best.width < requestedPixelSize(pageWidth, requestedScale)
-      || best.height < requestedPixelSize(pageHeight, requestedScale),
-  } : null;
+  return best ? { ...best, capped: true } : null;
 }
 
 // 792 * (150 / 72) is 1650 in real math and 1650.0000000000002 in float.
@@ -124,7 +130,7 @@ export function nonNegativeInteger(name: string, value: number): number {
   return Math.floor(value);
 }
 
-export function positiveFiniteNumber(name: string, value: number): number {
+function positiveFiniteNumber(name: string, value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
     throw new PdfError("budget", `${name} must be a finite positive number`);
   }

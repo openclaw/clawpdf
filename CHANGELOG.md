@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep the full fallback PNG size and report no truncation when fractional dimensions round up within the image budget.
 - Omit declaration maps that point to unpublished TypeScript sources. Keep the CLI, browser and adapter types and the bundled PDFium runtime.
 
 ## 0.3.4 - 2026-12-05

@@ -33,10 +33,8 @@ async function readStringInput(input: string, options: PdfInputOptions): Promise
   if (url && isSupportedUrlProtocol(url.protocol)) {
     return readUrl(url, options);
   }
-  if (url && !isNodeRuntime()) {
-    throw new PdfFormatError(`Unsupported PDF URL protocol: ${url.protocol}`);
-  }
   if (!isNodeRuntime()) {
+    if (url) throw new PdfFormatError(`Unsupported PDF URL protocol: ${url.protocol}`);
     throw new PdfFormatError("Browser string PDF inputs must be URLs");
   }
   return readNodeFile(input);
@@ -116,11 +114,11 @@ function fetchLimit(name: string, value: number | undefined, fallback: number, m
 }
 
 async function readResponseBytes(url: URL, response: Response, maxBytes: number): Promise<Uint8Array> {
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
+  if (maxBytes === 0 || url.protocol === "data:") {
     return new Uint8Array(await response.arrayBuffer());
   }
   const declared = parseContentLength(response.headers.get("content-length"));
-  if (maxBytes > 0 && declared !== undefined && declared > maxBytes) {
+  if (declared !== undefined && declared > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
     throw new PdfBudgetError(
       "fetchMaxBytes",
@@ -128,13 +126,6 @@ async function readResponseBytes(url: URL, response: Response, maxBytes: number)
       `PDF response from ${url.href} exceeds the ${maxBytes}-byte fetch budget`,
     );
   }
-  if (maxBytes === 0) {
-    return new Uint8Array(await response.arrayBuffer());
-  }
-  return readCappedBody(url, response, maxBytes);
-}
-
-async function readCappedBody(url: URL, response: Response, maxBytes: number): Promise<Uint8Array> {
   if (!response.body) {
     return new Uint8Array();
   }
@@ -165,10 +156,7 @@ async function readCappedBody(url: URL, response: Response, maxBytes: number): P
 }
 
 function parseContentLength(header: string | null): number | undefined {
-  if (header === null || header === "") {
-    return undefined;
-  }
-  if (!/^\d+$/.test(header)) {
+  if (!header || !/^\d+$/.test(header)) {
     return undefined;
   }
   // Larger decimal values (including Infinity) exceed every supported budget.

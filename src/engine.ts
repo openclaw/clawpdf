@@ -1,13 +1,13 @@
 import loadPdfium, { type LoadPdfiumOptions, type PdfiumModule } from "./vendor/pdfium.esm.js";
 import { PdfErrorCode as PdfiumErrorCode, PDFIUM_RELEASE, PDFIUM_WASM_SHA256 } from "./constants.js";
-import { DocumentImpl, type DocumentDestroyHook } from "./document.js";
+import { DocumentImpl, type PdfDocument } from "./document.js";
 import {
   PdfDestroyedError,
   PdfFormatError,
   PdfPasswordError,
   PdfSecurityError,
 } from "./errors.js";
-import { type ExtractOptions, extractDocument } from "./extract.js";
+import { type ExtractOptions, type ExtractResult } from "./extract.js";
 import { type PdfInput, type PdfInputOptions, normalizePdfInput } from "./input.js";
 import { positiveInteger } from "./render.js";
 
@@ -30,17 +30,16 @@ export interface PdfEngine extends AsyncDisposable {
   destroy(): Promise<void>;
 }
 
-export type PdfDocument = import("./document.js").PdfDocument;
-export type ExtractResult = import("./extract.js").ExtractResult;
+export type { PdfDocument };
 
 const textEncoder = new TextEncoder();
-const formFillInfoBytes = 1024;
 const defaultMaxRenderPixels = 100_000_000;
 
 export async function createEngineImpl(options: EngineOptions = {}): Promise<EngineImpl> {
   const loadOptions: LoadPdfiumOptions = {};
-  if (options.wasmUrl) {
-    loadOptions.locateFile = () => options.wasmUrl!;
+  const { wasmUrl } = options;
+  if (wasmUrl) {
+    loadOptions.locateFile = () => wasmUrl;
   }
   if (options.wasmBinary) {
     loadOptions.wasmBinary = options.wasmBinary;
@@ -64,7 +63,6 @@ export async function createEngineImpl(options: EngineOptions = {}): Promise<Eng
 export class EngineImpl implements PdfEngine {
   readonly pdfiumRelease = PDFIUM_RELEASE;
   readonly wasmSha256 = PDFIUM_WASM_SHA256;
-  readonly formFillInfoBytes = formFillInfoBytes;
   readonly maxRenderPixels: number;
   #destroyed = false;
   #destroying = false;
@@ -74,33 +72,18 @@ export class EngineImpl implements PdfEngine {
     this.maxRenderPixels = positiveInteger("maxRenderPixels", maxRenderPixels);
   }
 
-  async open(input: PdfInput, options: OpenPdfOptions = {}): Promise<PdfDocument> {
+  open(input: PdfInput, options: OpenPdfOptions = {}): Promise<PdfDocument> {
     return this.openInternal(input, options);
   }
 
-  async openPrivate(input: PdfInput, options: OpenPdfOptions = {}): Promise<PdfDocument> {
-    return this.openInternal(input, options, () => {
-      void this.destroy();
-    });
+  openPrivate(input: PdfInput, options: OpenPdfOptions): Promise<PdfDocument> {
+    return this.openInternal(input, options, () => this.destroySync());
   }
 
   async extract(input: PdfInput, options: ExtractOptions = {}): Promise<ExtractResult> {
-    const openOptions: OpenPdfOptions = {};
-    if (options.password !== undefined) {
-      openOptions.password = options.password;
-    }
-    if (options.signal !== undefined) {
-      openOptions.signal = options.signal;
-    }
-    if (options.fetchTimeoutMs !== undefined) {
-      openOptions.fetchTimeoutMs = options.fetchTimeoutMs;
-    }
-    if (options.fetchMaxBytes !== undefined) {
-      openOptions.fetchMaxBytes = options.fetchMaxBytes;
-    }
-    const document = await this.open(input, openOptions);
+    const document = await this.open(input, options);
     try {
-      return await extractDocument(document as DocumentImpl, options);
+      return await document.extract(options);
     } finally {
       document.destroy();
     }
@@ -132,7 +115,7 @@ export class EngineImpl implements PdfEngine {
   private async openInternal(
     input: PdfInput,
     options: OpenPdfOptions,
-    onDestroy?: DocumentDestroyHook,
+    onDestroy?: () => void,
   ): Promise<PdfDocument> {
     this.assertLive();
     const bytes = await normalizePdfInput(input, options);
@@ -152,7 +135,8 @@ export class EngineImpl implements PdfEngine {
 
     const document = new DocumentImpl(this, documentHandle, documentPtr, () => {
       this.#documents.delete(document);
-    }, onDestroy);
+      onDestroy?.();
+    });
     this.#documents.add(document);
     return document;
   }

@@ -55,7 +55,7 @@ export class PdfBudgetError extends PdfError {
   readonly value: number;
 
   constructor(
-    limit: "maxPixels" | "maxDimension" | "maxTextChars" | "renderPixels" | "fetchMaxBytes",
+    limit: PdfBudgetError["limit"],
     value: number,
     message = `${limit} budget exceeded: ${value}`,
   ) {
