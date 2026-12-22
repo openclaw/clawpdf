@@ -3,7 +3,6 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { defaultMaxPages } from "./constants.js";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   type ExtractMode,
   type ExtractOptions,
@@ -74,26 +73,28 @@ Global flags:
   --no-color                 Disable color output
   --no-input                 Never prompt for input
   --fetch-max-bytes <n>      HTTP(S) body limit in bytes (default: 0, unlimited)
+  --password <value>         PDF password
+  --password-file <path>     Read PDF password from file
+  --inline <mode>            Render result images inline: auto, kitty, iterm, none
+  --dpi <n>                  Render DPI
+  --scale <n>                Render scale
+  --max-pixels <n>           Image pixel budget
+  --forms, --no-forms        Enable or disable form rendering
 
 Extraction flags:
   --json                     Print structured JSON
   --plain                    Print plain text output
-  --password <value>         PDF password
-  --password-file <path>     Read PDF password from file
   --mode <mode>              auto, text, images, or both (default: text)
   --pages <list>             Page list, e.g. 1,3-5
   --max-pages <n>            Maximum pages to process (default: 20)
   --max-text-chars <n>       Maximum text characters
   --min-text-chars <n>       Minimum text before auto image fallback
+  --max-dimension <n>        Maximum fallback image width or height
   --output-dir <dir>         Write extracted PNG images to directory
-  --inline <mode>            Render result images inline: auto, kitty, iterm, none
 
 Render flags:
   --page <n>                 One-based page number
   -o, --output <file>        Write PNG to file instead of stdout
-  --dpi <n>                  Render DPI
-  --scale <n>                Render scale
-  --forms, --no-forms        Enable or disable form rendering
 `;
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
@@ -131,7 +132,7 @@ function parseArgs(argv: string[]): ParsedArgs {
   const parsed: ParsedArgs = {
     command: "extract",
     open: {},
-    extract: { mode: "text" },
+    extract: {},
     image: {},
     json: false,
     plain: false,
@@ -244,6 +245,9 @@ function parseArgs(argv: string[]): ParsedArgs {
         if (arg.startsWith("-") && arg !== "-") {
           throw new CliError(`Unknown flag: ${arg}`, 2);
         }
+        if (!arg.trim()) {
+          throw new CliError("Input must not be blank. Pass - for stdin.", 2);
+        }
         if (parsed.input !== undefined) {
           throw new CliError(`Unexpected extra argument: ${arg}`, 2);
         }
@@ -255,8 +259,11 @@ function parseArgs(argv: string[]): ParsedArgs {
   if (parsed.help || parsed.version) {
     return parsed;
   }
-  if (parsed.output === "" || parsed.outputDir === "") {
-    throw new CliError("Output destinations require a nonempty path", 2);
+  if (parsed.command === "extract" && parsed.page !== undefined) {
+    throw new CliError("Use --pages for extraction. --page applies to render.", 2);
+  }
+  if (parsed.command === "render" && pagesValue !== undefined) {
+    throw new CliError("Use --page for rendering. --pages applies to extract.", 2);
   }
   if (parsed.command === "extract" && parsed.output !== undefined) {
     throw new CliError("Use shell redirection to save extracted text or JSON. --output applies to render.", 2);
@@ -275,6 +282,9 @@ function parseArgs(argv: string[]): ParsedArgs {
   }
   if (parsed.quiet && parsed.verbose) {
     throw new CliError("Use at most one of --quiet or --verbose", 2);
+  }
+  if (parsed.command === "render" && Object.keys(parsed.extract).length > 0) {
+    throw new CliError("--mode, --max-pages, --max-text-chars and --min-text-chars only apply to extract.", 2);
   }
   if (parsed.command === "render" && parsed.page === undefined) {
     throw new CliError("render requires --page <n>", 2);
@@ -299,8 +309,8 @@ function parseArgs(argv: string[]): ParsedArgs {
 
 function nextValue(args: string[], index: number, flag: string): string {
   const value = args[index];
-  if (value === undefined || (value.startsWith("-") && value !== "-")) {
-    throw new CliError(`${flag} requires a value`, 2);
+  if (!value?.trim() || (value.startsWith("-") && value !== "-")) {
+    throw new CliError(`${flag} requires a nonblank value`, 2);
   }
   return value;
 }
@@ -366,7 +376,7 @@ function parsePositiveNumber(name: string, value: string): number {
 }
 
 async function readInput(parsed: ParsedArgs): Promise<string | Uint8Array> {
-  if (parsed.input && parsed.input !== "-") {
+  if (parsed.input !== undefined && parsed.input !== "-") {
     return parsed.input;
   }
   if (process.stdin.isTTY) {
@@ -380,7 +390,7 @@ async function readInput(parsed: ParsedArgs): Promise<string | Uint8Array> {
 }
 
 async function runExtract(input: string | Uint8Array, parsed: ParsedArgs): Promise<void> {
-  const result = await extractPdf(input, { ...parsed.open, ...parsed.extract, image: parsed.image });
+  const result = await extractPdf(input, { mode: "text", ...parsed.open, ...parsed.extract, image: parsed.image });
   if (parsed.outputDir) {
     await writeImages(parsed.outputDir, result);
   }
@@ -493,9 +503,9 @@ function isCliEntrypoint(): boolean {
     return false;
   }
   try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+    return realpathSync(import.meta.filename) === realpathSync(process.argv[1]);
   } catch {
-    return fileURLToPath(import.meta.url) === process.argv[1];
+    return import.meta.filename === process.argv[1];
   }
 }
 
