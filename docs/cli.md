@@ -62,6 +62,10 @@ Use `extract` for `--json` or `--plain` output.
 Use `--inline auto|kitty|iterm|none` to render the page in supported terminals
 instead of writing binary PNG bytes to stdout.
 
+## Input and page selection
+
+Use `--pages` for extraction, even for a single page. Rendering requires `--page` and rejects extraction-only flags. An explicit blank input or flag value exits with code 2 before reading or writing files. Pass `-` or omit the input to read piped data. Use `--fetch-max-bytes 0` to specify an unlimited download. Use `--password-file` for a literal whitespace-only password.
+
 ## Common Flags
 
 - `--mode auto|text|images|both` selects extraction behavior.

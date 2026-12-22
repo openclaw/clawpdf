@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject blank CLI inputs and flag values before reading stdin, disabling a download limit or writing unintended paths. Reject `extract --page` and extraction-only flags on `render` instead of silently ignoring them.
+
 ## 0.3.5 - 2026-12-21
 
 **Highlights:** Fallback PNGs keep their full size when rounded dimensions fit the budget. The npm package drops broken declaration maps, and CI uses security-patched Node.js runtimes.

@@ -135,6 +135,21 @@ try {
   assert.deepEqual(readFileSync(renderedPage), png);
   for (const args of [
     [pdfPath, "-o", renderedPage],
+    ["extract", pdfPath, "--page", "1"],
+    ["render", pdfPath, "--page", "1", "--pages", "2"],
+    ["render", pdfPath, "--page", "1", "--max-pages", "2"],
+    ["render", pdfPath, "--page", "1", "--mode", "images"],
+    ["render", pdfPath, "--page", "1", "--min-text-chars", "1"],
+    ["render", pdfPath, "--page", "1", "--max-text-chars", "1"],
+    ["extract", ""],
+    ["render", "  ", "--page", "1"],
+    ["extract", pdfPath, "--fetch-max-bytes", " "],
+    ["render", pdfPath, "--page", "1", "--fetch-max-bytes", ""],
+    ["extract", pdfPath, "--password-file", " "],
+    ["extract", pdfPath, "--password", ""],
+    ["extract", pdfPath, "--pages", "", "--pages", "1"],
+    ["extract", pdfPath, "--outdir", "  "],
+    ["render", pdfPath, "--page", "1", "-o", "  "],
     ["render", pdfPath, "--page", "1", "--outdir", imageDir],
     ["render", pdfPath, "--page", "1", "--output", ""],
     ["extract", pdfPath, "--output-dir", ""],
@@ -143,7 +158,7 @@ try {
     ["render", pdfPath, "--page", "1", "--max-dimension", "32", "--password-file", join(temp, "missing-password")],
   ]) {
     assert.throws(
-      () => runCli(cli, args, { stdio: "pipe", encoding: "utf8" }),
+      () => runCli(cli, args, { input: readFileSync(pdfPath), stdio: "pipe", encoding: "utf8", cwd: temp }),
       { status: 2, stdout: "" },
       `invalid CLI options: ${args.slice(1).join(" ")}`,
     );
