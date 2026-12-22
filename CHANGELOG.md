@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## 0.3.6 - 2026-12-22
+
+**Highlights:** The CLI now rejects `extract --page 1`, which could return every page. Use `extract --pages 1` to get just the first page.
+
 - Reject blank CLI inputs and flag values before reading stdin, disabling a download limit or writing unintended paths. Reject `extract --page` and extraction-only flags on `render` instead of silently ignoring them.
+- Wait for the documentation upload to finish before GitHub Pages starts deployment.
 
 ## 0.3.5 - 2026-12-21
 
