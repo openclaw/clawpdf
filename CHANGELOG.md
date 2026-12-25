@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wait seven days before Dependabot proposes routine GitHub Actions updates.
+
 ## 0.3.6 - 2026-12-22
 
 **Highlights:** The CLI now rejects `extract --page 1`, which could return every page. Use `extract --pages 1` to get just the first page.
